@@ -1,0 +1,97 @@
+// Arranque, sesión y navegación.
+import { auth, onAuthStateChanged } from './fb.js';
+import { state, start, stop, subscribe } from './store.js';
+import { $ } from './ui.js';
+import { renderLogin } from './views/login.js';
+import { renderToday } from './views/today.js';
+import { renderMeals } from './views/meals.js';
+import { renderProfile } from './views/profile.js';
+import { renderHome } from './views/home.js';
+import { openAdd } from './views/add.js';
+import { scanProduct, askAmount } from './views/pickers.js';
+import { logProduct, defaultSlot } from './views/add.js';
+import { toast } from './ui.js';
+
+const main = $('#main');
+const nav = $('#nav');
+
+const ROUTES = {
+  hoy: renderToday,
+  comidas: renderMeals,
+  casa: renderHome,
+  perfil: renderProfile,
+};
+// Vistas con formularios: no se repintan cuando llegan datos nuevos.
+const STATIC = new Set(['perfil']);
+
+let lastRoute = null;
+let lastUid;
+
+function route() {
+  return (location.hash.replace('#/', '') || 'hoy').split('?')[0];
+}
+
+function render(fromData = false) {
+  if (!state.uid) {
+    nav.hidden = true;
+    renderLogin(main);
+    lastRoute = 'login';
+    return;
+  }
+  if (!state.profileLoaded) {
+    nav.hidden = true;
+    main.innerHTML = '<div class="loading">Cargando…</div>';
+    lastRoute = 'loading';
+    return;
+  }
+  if (!state.profile) {
+    nav.hidden = true;
+    if (lastRoute !== 'onboarding') renderProfile(main, { onboarding: true });
+    lastRoute = 'onboarding';
+    return;
+  }
+  nav.hidden = false;
+  let r = route();
+  if (!ROUTES[r]) r = 'hoy';
+  if (fromData && STATIC.has(r) && lastRoute === r) return;
+  const changed = r !== lastRoute;
+  const y = window.scrollY;
+  ROUTES[r](main);
+  if (changed) window.scrollTo(0, 0);
+  else window.scrollTo(0, y);
+  lastRoute = r;
+  nav.querySelectorAll('[data-route]').forEach((a) => a.classList.toggle('on', a.dataset.route === r));
+}
+
+onAuthStateChanged(auth, (user) => {
+  const uid = user ? user.uid : null;
+  if (uid === lastUid) return;
+  lastUid = uid;
+  if (uid) start(uid);
+  else stop();
+  lastRoute = null;
+  render();
+});
+
+subscribe(() => render(true));
+window.addEventListener('hashchange', () => render());
+
+$('#nav-add').onclick = () => openAdd();
+$('#nav-scan').onclick = () => {
+  const slot = defaultSlot();
+  scanProduct((p) => askAmount(p, (g) => { logProduct(p, slot, g); toast(`${p.name} añadido`); }, { initial: p.servingGrams || 100 }));
+};
+
+// Service worker: offline + instalación. Recarga cuando hay versión nueva.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w?.addEventListener('statechange', () => {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) toast('Nueva versión: se aplicará al reabrir la app');
+      });
+    });
+  }).catch(() => {});
+}
+
+render();

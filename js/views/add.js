@@ -1,0 +1,198 @@
+// Añadir comida al diario: productos, mains, sides, recetas y platos combinados.
+import { state, addEntry, uuid } from '../store.js';
+import { macrosFor, mealMacros, scaleMacros } from '../calc.js';
+import { esc, $, $$, sheet, toast, fmt, macroLine } from '../ui.js';
+import { pickProduct, scanProduct, askAmount, productForm } from './pickers.js';
+
+export const SLOTS = { desayuno: 'Desayuno', comida: 'Comida', cena: 'Cena', snacks: 'Snacks' };
+export const TYPE_LABEL = { main: 'Main', side: 'Side', receta: 'Receta' };
+
+export function defaultSlot() {
+  const h = new Date().getHours();
+  if (h < 11) return 'desayuno';
+  if (h < 16) return 'comida';
+  if (h < 19) return 'snacks';
+  return 'cena';
+}
+
+export function logProduct(p, slot, grams, extra = {}) {
+  addEntry({
+    date: state.date, slot, kind: 'product', refId: p.id, name: p.name,
+    amount: grams, unit: 'g', macros: macrosFor(p.per100, grams),
+    items: [{ productId: p.id, grams }], ...extra,
+  });
+}
+
+// factor: raciones (receta) o multiplicador de la porción guardada (main/side)
+export function logMeal(meal, slot, factor, extra = {}) {
+  const mm = mealMacros(meal, state.products);
+  const base = meal.type === 'receta' ? mm.perServing : mm.total;
+  const perUnit = meal.type === 'receta' ? 1 / Math.max(1, meal.servings || 1) : 1;
+  addEntry({
+    date: state.date, slot, kind: 'meal', refId: meal.id, name: meal.name, mealType: meal.type,
+    amount: factor, unit: meal.type === 'receta' ? 'ración' : '×',
+    macros: scaleMacros(base, factor),
+    items: (meal.items || []).map((it) => ({ productId: it.productId, grams: Math.round(it.grams * perUnit * factor) })),
+    ...extra,
+  });
+}
+
+function addProductFlow(p, slot, after) {
+  askAmount(p, (g) => { logProduct(p, slot, g); toast(`${p.name} añadido`); after?.(); }, {
+    initial: p.servingGrams || 100,
+    onEdit: () => productForm(p, (np) => addProductFlow(np, slot, after)),
+  });
+}
+
+function askFactor(meal, onDone) {
+  const isRec = meal.type === 'receta';
+  const mm = mealMacros(meal, state.products);
+  const base = isRec ? mm.perServing : mm.total;
+  sheet(meal.name, (body, close) => {
+    const opts = isRec ? [0.5, 1, 1.5, 2] : [0.5, 0.75, 1, 1.25, 1.5, 2];
+    body.innerHTML = `
+      <p class="muted">${isRec ? `Receta de ${meal.servings || 1} raciones. ¿Cuántas comes?` : `Porción guardada: ${fmt(mm.grams)} g. Ajusta si comes más o menos.`}</p>
+      <div class="amount"><input class="input big" id="mf-x" inputmode="decimal" value="1"><span class="unit">${isRec ? 'raciones' : '×'}</span></div>
+      <div class="chips">${opts.map((o) => `<button class="chip" data-x="${o}">${fmt(o, 2)}</button>`).join('')}</div>
+      <p class="macro-preview" id="mf-prev"></p>
+      <button class="btn primary full" id="mf-ok">Añadir</button>`;
+    const inp = $('#mf-x', body);
+    const prev = () => { $('#mf-prev', body).textContent = macroLine(scaleMacros(base, Number(inp.value.replace(',', '.')) || 0)); };
+    inp.addEventListener('input', prev);
+    prev();
+    $$('[data-x]', body).forEach((b) => (b.onclick = () => { inp.value = b.dataset.x; prev(); }));
+    $('#mf-ok', body).onclick = () => {
+      const x = Number(inp.value.replace(',', '.'));
+      if (!(x > 0)) { toast('Indica la cantidad'); return; }
+      close();
+      onDone(x);
+    };
+  });
+}
+
+function mealRow(m) {
+  const mm = mealMacros(m, state.products);
+  const mac = m.type === 'receta' ? mm.perServing : mm.total;
+  return `<button class="row" data-mid="${esc(m.id)}">
+    <div class="row-main"><div class="row-title">${esc(m.name)}${m.fav ? ' <span class="star">★</span>' : ''}</div>
+    <div class="row-sub">${m.type === 'receta' ? 'por ración · ' : ''}${macroLine(mac)}</div></div>
+    <span class="badge t-${m.type}">${TYPE_LABEL[m.type]}</span></button>`;
+}
+
+export function openAdd(slot = defaultSlot()) {
+  sheet('Añadir', (body, close) => {
+    let tab = 'recientes';
+    const draw = () => {
+      body.innerHTML = `
+        <div class="seg">${Object.entries(SLOTS).map(([k, v]) => `<button class="seg-btn ${k === slot ? 'on' : ''}" data-slot="${k}">${v}</button>`).join('')}</div>
+        <div class="quick">
+          <button class="btn" id="ad-scan">Escanear</button>
+          <button class="btn" id="ad-search">Buscar</button>
+        </div>
+        <div class="tabs">
+          ${[['recientes', 'Recientes'], ['comidas', 'Mis comidas'], ['plato', 'Main + sides']].map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}
+        </div>
+        <div id="ad-content"></div>`;
+      const c = $('#ad-content', body);
+      if (tab === 'recientes') c.innerHTML = recents();
+      if (tab === 'comidas') c.innerHTML = mealsList();
+      if (tab === 'plato') plate(c, slot, close);
+    };
+    const recents = () => {
+      const items = [
+        ...[...state.products.values()].map((p) => ({ k: 'p', x: p })),
+        ...[...state.meals.values()].map((m) => ({ k: 'm', x: m })),
+      ].filter((i) => i.x.lastUsed || i.x.fav)
+        .sort((a, b) => (b.x.fav ? 1 : 0) - (a.x.fav ? 1 : 0) || (b.x.lastUsed || 0) - (a.x.lastUsed || 0))
+        .slice(0, 30);
+      if (!items.length) return `<p class="muted pad">Aquí aparecerán tus favoritos y lo que comes a menudo.</p>`;
+      return `<div class="list">${items.map((i) => (i.k === 'm' ? mealRow(i.x) : productRowSimple(i.x))).join('')}</div>`;
+    };
+    const mealsList = () => {
+      const ms = [...state.meals.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+      if (!ms.length) return `<p class="muted pad">Aún no tienes mains, sides ni recetas. Créalos en la pestaña Comidas.</p>`;
+      return ['receta', 'main', 'side'].map((t) => {
+        const l = ms.filter((m) => m.type === t);
+        return l.length ? `<h3 class="sec">${TYPE_LABEL[t]}s</h3><div class="list">${l.map(mealRow).join('')}</div>` : '';
+      }).join('');
+    };
+    body.addEventListener('click', (e) => {
+      const s = e.target.closest('[data-slot]');
+      if (s) { slot = s.dataset.slot; draw(); return; }
+      const t = e.target.closest('[data-tab]');
+      if (t) { tab = t.dataset.tab; draw(); return; }
+      if (e.target.closest('#ad-scan')) { close(); scanProduct((p) => addProductFlow(p, slot)); return; }
+      if (e.target.closest('#ad-search')) { close(); pickProduct((p) => addProductFlow(p, slot), 'Buscar producto'); return; }
+      const pr = e.target.closest('[data-pid]');
+      if (pr) { close(); addProductFlow(state.products.get(pr.dataset.pid), slot); return; }
+      const mr = e.target.closest('[data-mid]');
+      if (mr && tab !== 'plato') {
+        const meal = state.meals.get(mr.dataset.mid);
+        close();
+        askFactor(meal, (x) => { logMeal(meal, slot, x); toast(`${meal.name} añadido`); });
+      }
+    });
+    draw();
+  });
+}
+
+function productRowSimple(p) {
+  return `<button class="row" data-pid="${esc(p.id)}"><div class="row-main"><div class="row-title">${esc(p.name)}${p.fav ? ' <span class="star">★</span>' : ''}</div>
+    <div class="row-sub">${fmt(p.per100.kcal)} kcal · P ${fmt(p.per100.p, 1)} / 100 g</div></div><span class="badge">Producto</span></button>`;
+}
+
+// Constructor de plato: un main y varios sides, cada uno con su porción.
+function plate(c, slot, close) {
+  const mains = [...state.meals.values()].filter((m) => m.type === 'main');
+  const sides = [...state.meals.values()].filter((m) => m.type === 'side');
+  if (!mains.length && !sides.length) {
+    c.innerHTML = `<p class="muted pad">Crea primero algún main (pollo, salmón…) y algún side (arroz, ensalada…) en la pestaña Comidas.</p>`;
+    return;
+  }
+  const sel = new Map(); // id -> factor
+  const draw = () => {
+    const chosen = [...sel.entries()].map(([id, x]) => ({ m: state.meals.get(id), x }));
+    const tot = chosen.reduce((a, { m, x }) => {
+      const t = scaleMacros(mealMacros(m, state.products).total, x);
+      return { kcal: a.kcal + t.kcal, p: a.p + t.p, c: a.c + t.c, f: a.f + t.f };
+    }, { kcal: 0, p: 0, c: 0, f: 0 });
+    const item = (m) => {
+      const on = sel.has(m.id);
+      return `<div class="pick ${on ? 'on' : ''}">
+        <button class="pick-name" data-toggle="${esc(m.id)}">${on ? '✓ ' : ''}${esc(m.name)}</button>
+        ${on ? `<div class="stepper"><button data-dec="${esc(m.id)}">−</button><span>×${fmt(sel.get(m.id), 2)}</span><button data-inc="${esc(m.id)}">+</button></div>` : ''}
+      </div>`;
+    };
+    c.innerHTML = `
+      ${mains.length ? `<h3 class="sec">Main</h3>${mains.map(item).join('')}` : ''}
+      ${sides.length ? `<h3 class="sec">Sides</h3>${sides.map(item).join('')}` : ''}
+      <p class="macro-preview">${chosen.length ? macroLine(tot) : 'Elige un main y sus sides'}</p>
+      <button class="btn primary full" id="pl-ok" ${chosen.length ? '' : 'disabled'}>Añadir plato</button>`;
+  };
+  c.onclick = (e) => {
+    const t = e.target.closest('[data-toggle]');
+    if (t) {
+      const id = t.dataset.toggle;
+      const m = state.meals.get(id);
+      if (sel.has(id)) sel.delete(id);
+      else {
+        if (m.type === 'main') for (const k of [...sel.keys()]) if (state.meals.get(k).type === 'main') sel.delete(k);
+        sel.set(id, 1);
+      }
+      draw();
+      return;
+    }
+    const inc = e.target.closest('[data-inc]');
+    if (inc) { sel.set(inc.dataset.inc, Math.min(3, sel.get(inc.dataset.inc) + 0.25)); draw(); return; }
+    const dec = e.target.closest('[data-dec]');
+    if (dec) { sel.set(dec.dataset.dec, Math.max(0.25, sel.get(dec.dataset.dec) - 0.25)); draw(); return; }
+    if (e.target.closest('#pl-ok')) {
+      const groupId = uuid();
+      const names = [...sel.keys()].map((id) => state.meals.get(id).name);
+      for (const [id, x] of sel) logMeal(state.meals.get(id), slot, x, { groupId, groupName: names.join(' + ') });
+      close();
+      toast('Plato añadido');
+    }
+  };
+  draw();
+}

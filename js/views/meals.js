@@ -1,0 +1,156 @@
+// Pantalla Comidas: recetas, mains, sides y productos guardados.
+import { state, saveMeal, deleteMeal, deleteProduct } from '../store.js';
+import { mealMacros, macrosFor } from '../calc.js';
+import { esc, $, $$, sheet, toast, fmt, macroLine } from '../ui.js';
+import { pickProduct, productForm } from './pickers.js';
+import { TYPE_LABEL } from './add.js';
+
+const TAGS = { preentreno: 'Preentreno', postentreno: 'Postentreno' };
+let tab = 'receta';
+
+export function renderMeals(root) {
+  const draw = () => {
+    const tabs = [['receta', 'Recetas'], ['main', 'Mains'], ['side', 'Sides'], ['productos', 'Productos']];
+    let content;
+    if (tab === 'productos') {
+      const ps = [...state.products.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+      content = ps.length
+        ? `<div class="list">${ps.map((p) => `<button class="row" data-pid="${esc(p.id)}"><div class="row-main"><div class="row-title">${esc(p.name)}${p.fav ? ' <span class="star">★</span>' : ''}</div><div class="row-sub">${esc(p.brand || '')}${p.brand ? ' · ' : ''}${fmt(p.per100.kcal)} kcal · P ${fmt(p.per100.p, 1)} · C ${fmt(p.per100.c, 1)} · G ${fmt(p.per100.f, 1)} / 100 g</div></div></button>`).join('')}</div>`
+        : `<p class="muted pad">Los productos que escanees o crees aparecerán aquí.</p>`;
+    } else {
+      const ms = [...state.meals.values()].filter((m) => m.type === tab).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+      const empty = {
+        receta: 'Las recetas son platos cerrados (p. ej. lentejas) con sus ingredientes y raciones.',
+        main: 'Los mains son la base del plato: pollo a la plancha, salmón, pasta…',
+        side: 'Los sides acompañan: arroz, ensalada, salsa, pan…',
+      }[tab];
+      content = ms.length
+        ? `<div class="list">${ms.map((m) => {
+            const mm = mealMacros(m, state.products);
+            const mac = m.type === 'receta' ? mm.perServing : mm.total;
+            return `<button class="row" data-mid="${esc(m.id)}"><div class="row-main"><div class="row-title">${esc(m.name)}</div>
+              <div class="row-sub">${m.type === 'receta' ? `${m.servings} raciones · por ración: ` : `${fmt(mm.grams)} g · `}${macroLine(mac)}</div>
+              ${(m.tags || []).length ? `<div class="tags">${m.tags.map((t) => `<span class="tag">${TAGS[t] || esc(t)}</span>`).join('')}</div>` : ''}</div></button>`;
+          }).join('')}</div>`
+        : `<p class="muted pad">${empty}</p>`;
+    }
+    root.innerHTML = `
+      <header class="topbar"><h1>Comidas</h1></header>
+      <div class="tabs">${tabs.map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}</div>
+      <section class="card">${content}</section>
+      <button class="btn primary full" id="ml-new">+ ${tab === 'productos' ? 'Nuevo producto' : `Nuevo ${TYPE_LABEL[tab].toLowerCase()}`}</button>
+      <div class="spacer"></div>`;
+  };
+  root.onclick = (e) => {
+    const t = e.target.closest('[data-tab]');
+    if (t) { tab = t.dataset.tab; draw(); return; }
+    const m = e.target.closest('[data-mid]');
+    if (m) { editMeal(state.meals.get(m.dataset.mid)); return; }
+    const p = e.target.closest('[data-pid]');
+    if (p) { editProduct(state.products.get(p.dataset.pid)); return; }
+    if (e.target.closest('#ml-new')) {
+      if (tab === 'productos') productForm({}, () => toast('Producto guardado'));
+      else editMeal({ type: tab, name: '', servings: tab === 'receta' ? 2 : 1, items: [], tags: [] });
+    }
+  };
+  draw();
+}
+
+function editProduct(p) {
+  sheet(p.name, (body, close) => {
+    body.innerHTML = `<p class="macro-preview">${macroLine(macrosFor(p.per100, 100))} por 100 g</p>
+      <button class="btn full" id="ep-edit">Editar</button>
+      <button class="btn danger full" id="ep-del">Eliminar</button>`;
+    $('#ep-edit', body).onclick = () => { close(); productForm(p, () => toast('Guardado')); };
+    $('#ep-del', body).onclick = () => {
+      const used = [...state.meals.values()].filter((m) => (m.items || []).some((i) => i.productId === p.id));
+      if (used.length && !confirm(`Se usa en: ${used.map((m) => m.name).join(', ')}. ¿Eliminar igualmente?`)) return;
+      deleteProduct(p.id);
+      close();
+      toast('Eliminado');
+    };
+  });
+}
+
+// Editor de main / side / receta.
+export function editMeal(meal) {
+  const m = structuredClone(meal);
+  m.items ||= [];
+  m.tags ||= [];
+  const isRec = m.type === 'receta';
+  sheet(meal.id ? `Editar ${TYPE_LABEL[m.type].toLowerCase()}` : `Nuevo ${TYPE_LABEL[m.type].toLowerCase()}`, (body, close) => {
+    const draw = () => {
+      const mm = mealMacros(m, state.products);
+      body.innerHTML = `
+        <label class="field"><span>Nombre</span><input class="input" id="em-name" value="${esc(m.name)}" placeholder="${isRec ? 'Lentejas de mamá' : m.type === 'main' ? 'Pollo a la plancha' : 'Arroz blanco'}"></label>
+        <label class="field"><span>Tipo</span><select class="input" id="em-type">${Object.entries(TYPE_LABEL).map(([k, v]) => `<option value="${k}" ${k === m.type ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        ${isRec ? `<label class="field"><span>Raciones que salen</span><input class="input" id="em-serv" inputmode="numeric" value="${esc(m.servings)}"></label>` : ''}
+        <p class="sec">Ingredientes${isRec ? ' (receta completa)' : ' (una porción)'}</p>
+        <div class="list">${m.items.map((it, i) => {
+          const p = state.products.get(it.productId);
+          return `<div class="ing"><div class="row-main"><div class="row-title">${esc(p ? p.name : it.name || 'Producto eliminado')}</div>
+            <div class="row-sub">${p ? macroLine(macrosFor(p.per100, it.grams)) : ''}</div></div>
+            <input class="input small-in" inputmode="decimal" data-g="${i}" value="${esc(it.grams)}" aria-label="Gramos"><span class="unit">g</span>
+            <button class="icon-btn" data-rm="${i}" aria-label="Quitar">✕</button></div>`;
+        }).join('') || '<p class="muted pad">Añade los ingredientes con sus gramos.</p>'}</div>
+        <button class="btn full" id="em-add">+ Añadir ingrediente</button>
+        <div class="chips">${Object.entries(TAGS).map(([k, v]) => `<button class="chip ${m.tags.includes(k) ? 'on' : ''}" data-tag="${k}">${v}</button>`).join('')}</div>
+        <p class="macro-preview">${isRec ? `Total: ${macroLine(mm.total)}<br>Por ración: ${macroLine(mm.perServing)}` : `${fmt(mm.grams)} g · ${macroLine(mm.total)}`}</p>
+        <button class="btn primary full" id="em-save">Guardar</button>
+        ${meal.id ? '<button class="btn danger full" id="em-del">Eliminar</button>' : ''}`;
+    };
+    const readFields = () => {
+      m.name = $('#em-name', body).value;
+      if ($('#em-serv', body)) m.servings = Math.max(1, Number($('#em-serv', body).value) || 1);
+      $$('[data-g]', body).forEach((inp) => { m.items[Number(inp.dataset.g)].grams = Number(inp.value.replace(',', '.')) || 0; });
+    };
+    body.addEventListener('change', (e) => {
+      if (e.target.id === 'em-type') {
+        readFields();
+        m.type = e.target.value;
+        if (m.type === 'receta' && !(m.servings > 1)) m.servings = 2;
+        close();
+        editMeal(m);
+      }
+      if (e.target.matches('[data-g], #em-serv')) { readFields(); draw(); }
+    });
+    body.addEventListener('click', (e) => {
+      const rm = e.target.closest('[data-rm]');
+      if (rm) { readFields(); m.items.splice(Number(rm.dataset.rm), 1); draw(); return; }
+      const tg = e.target.closest('[data-tag]');
+      if (tg) {
+        readFields();
+        const k = tg.dataset.tag;
+        m.tags = m.tags.includes(k) ? m.tags.filter((x) => x !== k) : [...m.tags, k];
+        draw();
+        return;
+      }
+      if (e.target.closest('#em-add')) {
+        readFields();
+        pickProduct((p) => {
+          m.items.push({ productId: p.id, name: p.name, grams: p.servingGrams || 100 });
+          draw();
+        }, 'Añadir ingrediente');
+        return;
+      }
+      if (e.target.closest('#em-save')) {
+        readFields();
+        if (!m.name.trim()) { toast('Ponle un nombre'); return; }
+        if (!m.items.length) { toast('Añade al menos un ingrediente'); return; }
+        m.name = m.name.trim();
+        if (m.type !== 'receta') m.servings = 1;
+        saveMeal(m);
+        close();
+        toast('Guardado');
+        return;
+      }
+      if (e.target.closest('#em-del')) {
+        if (!confirm(`¿Eliminar ${meal.name}?`)) return;
+        deleteMeal(meal.id);
+        close();
+        toast('Eliminado');
+      }
+    });
+    draw();
+  });
+}
