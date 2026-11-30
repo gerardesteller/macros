@@ -79,7 +79,7 @@ window.addEventListener('hashchange', () => render());
 $('#nav-add').onclick = () => openAdd();
 $('#nav-scan').onclick = () => {
   const slot = defaultSlot();
-  scanProduct((p) => askAmount(p, (g) => { logProduct(p, slot, g); toast(`${p.name} añadido`); }, { initial: p.servingGrams || 100 }));
+  scanProduct((p) => askAmount(p, (amt) => { logProduct(p, slot, amt); toast(`${p.name} añadido`); }));
 };
 
 // Service worker: offline + instalación. Recarga cuando hay versión nueva.

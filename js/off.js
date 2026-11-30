@@ -1,7 +1,7 @@
 // Open Food Facts: datos de productos por código de barras o por nombre.
 import { per100FromOFF } from './calc.js';
 
-const FIELDS = 'code,product_name,product_name_es,product_name_en,brands,nutriments,serving_quantity,quantity,image_front_small_url';
+const FIELDS = 'product_quantity_unit,nutrition_data_per,code,product_name,product_name_es,product_name_en,brands,nutriments,serving_quantity,quantity,image_front_small_url';
 
 function toProduct(p) {
   const name = p.product_name_es || p.product_name || p.product_name_en || 'Producto sin nombre';
@@ -14,6 +14,7 @@ function toProduct(p) {
     per100,
     servingGrams: Number(p.serving_quantity) || null,
     image: p.image_front_small_url || null,
+    liquid: p.product_quantity_unit === 'ml' || /^100\s*ml$/i.test(p.nutrition_data_per || '') || /\d\s*(ml|cl|l)\b/i.test(p.quantity || ''),
     source: 'off',
     complete,
   };

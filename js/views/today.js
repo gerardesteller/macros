@@ -3,6 +3,7 @@ import { state, setDate, deleteEntry, updateEntry } from '../store.js';
 import { targets, sumMacros, todayStr, addDays, scaleMacros } from '../calc.js';
 import { esc, $, ring, bar, fmt, macroLine, sheet, toast } from '../ui.js';
 import { openAdd, SLOTS } from './add.js';
+import { entryLabel, UNITS } from '../units.js';
 
 function dateLabel(d) {
   const t = todayStr();
@@ -38,7 +39,7 @@ export function renderToday(root) {
         <div class="slot-head"><h2>${label}</h2><span class="muted small">${list.length ? `${fmt(s.kcal)} kcal · P ${fmt(s.p)}` : ''}</span></div>
         ${list.map((e) => `<button class="entry" data-eid="${esc(e.id)}">
             <div class="row-main"><div class="row-title">${esc(e.name)}</div>
-            ${e.groupName ? `<div class="row-sub group">${esc(e.groupName)}</div>` : ''}<div class="row-sub">${e.unit === 'g' ? `${fmt(e.amount)} g` : e.unit === 'ración' ? `${fmt(e.amount, 2)} ración${e.amount === 1 ? '' : 'es'}` : `×${fmt(e.amount, 2)}`} · ${macroLine(e.macros)}</div></div>
+            ${e.groupName ? `<div class="row-sub group">${esc(e.groupName)}</div>` : ''}<div class="row-sub">${entryLabel(e) || (e.unit === 'ración' ? `${fmt(e.amount, 2)} ración${e.amount === 1 ? '' : 'es'}` : `×${fmt(e.amount, 2)}`)} · ${macroLine(e.macros)}</div></div>
           </button>`).join('')}
         <button class="add-line" data-add="${k}">+ Añadir a ${label.toLowerCase()}</button>
       </section>`;
@@ -54,9 +55,8 @@ export function renderToday(root) {
 function editEntry(e) {
   if (!e) return;
   sheet(e.name, (body, close) => {
-    const isG = e.unit === 'g';
     body.innerHTML = `
-      <div class="amount"><input class="input big" id="ee-a" inputmode="decimal" value="${esc(e.amount)}"><span class="unit">${isG ? 'g' : e.unit === 'ración' ? 'raciones' : '×'}</span></div>
+      <div class="amount"><input class="input big" id="ee-a" inputmode="decimal" value="${esc(e.amount)}"><span class="unit">${UNITS[e.unit] ? UNITS[e.unit].many : e.unit === 'ración' ? 'raciones' : '×'}</span></div>
       <p class="macro-preview" id="ee-prev">${macroLine(e.macros)}</p>
       <label class="field"><span>Comida del día</span><select class="input" id="ee-slot">${Object.entries(SLOTS).map(([k, v]) => `<option value="${k}" ${k === e.slot ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <button class="btn primary full" id="ee-save">Guardar</button>

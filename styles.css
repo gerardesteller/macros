@@ -148,3 +148,6 @@ button { font: inherit; color: inherit; }
 
 .toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px); transform: translate(-50%, 20px); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; transition: .25s; z-index: 100; max-width: 90vw; text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.seg.units { flex-wrap: wrap; }
+.seg.units .seg-btn { flex: 1 0 auto; min-width: 70px; }
+.row-sub.group { color: var(--accent); font-weight: 600; }

@@ -3,6 +3,7 @@ import { state, saveProduct, findProductByBarcode, toggleFav } from '../store.js
 import { lookupBarcode, searchByName } from '../off.js';
 import { startScanner } from '../scanner.js';
 import { macrosFor } from '../calc.js';
+import { UNITS, unitsFor, toBase, qtyLabel } from '../units.js';
 import { esc, $, $$, sheet, toast, fmt, macroLine } from '../ui.js';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -122,14 +123,16 @@ export function productForm(p, onSaved, { note = '' } = {}) {
       ${v.image ? `<img class="prod-img" src="${esc(v.image)}" alt="">` : ''}
       <label class="field"><span>Nombre</span><input class="input" id="pf-name" value="${esc(v.name)}" required></label>
       <label class="field"><span>Marca</span><input class="input" id="pf-brand" value="${esc(v.brand || '')}"></label>
-      <p class="sec">Por cada 100 g o 100 ml</p>
+      <p class="sec">Valores por cada 100 g (o 100 ml si es bebida)</p>
       <div class="grid4">
         <label class="field"><span>kcal</span><input class="input" id="pf-kcal" inputmode="decimal" value="${esc(v.per100.kcal)}"></label>
         <label class="field"><span>Proteína</span><input class="input" id="pf-p" inputmode="decimal" value="${esc(v.per100.p)}"></label>
         <label class="field"><span>Carbos</span><input class="input" id="pf-c" inputmode="decimal" value="${esc(v.per100.c)}"></label>
         <label class="field"><span>Grasa</span><input class="input" id="pf-f" inputmode="decimal" value="${esc(v.per100.f)}"></label>
       </div>
-      <label class="field"><span>Gramos por ración o unidad (opcional)</span><input class="input" id="pf-serv" inputmode="decimal" value="${esc(v.servingGrams || '')}" placeholder="p. ej. 60 para un huevo"></label>
+      <label class="switch"><input type="checkbox" id="pf-liq" ${v.liquid ? 'checked' : ''}> Es una bebida o líquido (valores por 100 ml)</label>
+      <label class="field"><span>Gramos o ml por ración o unidad (opcional)</span><input class="input" id="pf-serv" inputmode="decimal" value="${esc(v.servingGrams || '')}" placeholder="p. ej. 60 para un huevo, 330 para una lata"></label>
+      <label class="field"><span>Peso de 1 cucharada en g (opcional, si no se estima)</span><input class="input" id="pf-tbsp" inputmode="decimal" value="${esc(v.tbspGrams || '')}" placeholder="p. ej. 10 para aceite"></label>
       ${v.barcode ? `<p class="muted small">Código: ${esc(v.barcode)}</p>` : ''}
       <button class="btn primary full" id="pf-save">Guardar</button>`;
     const num = (id) => Number(String($(id, body).value).replace(',', '.')) || 0;
@@ -142,6 +145,8 @@ export function productForm(p, onSaved, { note = '' } = {}) {
         brand: $('#pf-brand', body).value.trim(),
         per100: { kcal: num('#pf-kcal'), p: num('#pf-p'), c: num('#pf-c'), f: num('#pf-f') },
         servingGrams: num('#pf-serv') || null,
+        tbspGrams: num('#pf-tbsp') || null,
+        liquid: $('#pf-liq', body).checked,
         complete: true,
       });
       delete saved.complete;
@@ -151,36 +156,52 @@ export function productForm(p, onSaved, { note = '' } = {}) {
   });
 }
 
-// Pide la cantidad de un producto. onDone(gramos).
-export function askAmount(p, onDone, { initial = 100, confirmLabel = 'Añadir', onEdit } = {}) {
+// Pide la cantidad de un producto en g, ml, cucharadas, raciones…
+// onDone({ qty, unit, grams }) — grams es la cantidad base (g, o ml en bebidas).
+export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit } = {}) {
+  const units = unitsFor(p);
+  let unit = units.includes(p.lastUnit) ? p.lastUnit : units[0];
+  const defQty = (u) => (u === p.lastUnit && p.lastQty ? p.lastQty : u === 'g' || u === 'ml' ? (p.servingGrams || 100) : 1);
   sheet(p.name, (body, close) => {
-    const quick = [50, 100, 150, 200];
-    if (p.servingGrams) quick.unshift(p.servingGrams);
-    body.innerHTML = `
-      <div class="amount">
-        <input class="input big" id="am-g" inputmode="decimal" value="${esc(initial)}" aria-label="Gramos"><span class="unit">g</span>
-      </div>
-      <div class="chips">${quick.map((g, i) => `<button class="chip" data-g="${g}">${i === 0 && p.servingGrams ? `1 ración (${fmt(g)} g)` : `${g} g`}</button>`).join('')}
-        ${p.servingGrams ? `<button class="chip" data-g="${p.servingGrams * 2}">2 raciones</button>` : ''}</div>
-      <p class="macro-preview" id="am-prev"></p>
-      <div class="row-actions">
-        <button class="btn ghost" id="am-fav">${p.fav ? '★ Favorito' : '☆ Favorito'}</button>
-        ${onEdit ? '<button class="btn ghost" id="am-edit">Editar producto</button>' : ''}
-      </div>
-      <button class="btn primary full" id="am-ok">${esc(confirmLabel)}</button>`;
-    const inp = $('#am-g', body);
-    const prev = () => { $('#am-prev', body).textContent = macroLine(macrosFor(p.per100, Number(inp.value.replace(',', '.')) || 0)); };
-    inp.addEventListener('input', prev);
-    prev();
-    $$('[data-g]', body).forEach((b) => (b.onclick = () => { inp.value = b.dataset.g; prev(); }));
-    $('#am-fav', body).onclick = (e) => { toggleFav('product', p.id); p.fav = !p.fav; e.target.textContent = p.fav ? '★ Favorito' : '☆ Favorito'; };
-    if (onEdit) $('#am-edit', body).onclick = () => { close(); onEdit(); };
-    $('#am-ok', body).onclick = () => {
-      const g = Number(inp.value.replace(',', '.'));
-      if (!(g > 0)) { toast('Indica los gramos'); return; }
-      close();
-      onDone(g);
+    const draw = (qty) => {
+      const isBase = unit === 'g' || unit === 'ml';
+      const quick = isBase ? [50, 100, 150, 200, 250] : [0.25, 0.5, 1, 1.5, 2, 3];
+      body.innerHTML = `
+        <div class="seg units">${units.map((u) => `<button class="seg-btn ${u === unit ? 'on' : ''}" data-unit="${u}">${UNITS[u].many === 'g' || UNITS[u].many === 'ml' ? UNITS[u].one : UNITS[u].many}</button>`).join('')}</div>
+        <div class="amount">
+          <input class="input big" id="am-q" inputmode="decimal" value="${esc(String(qty).replace('.', ','))}" aria-label="Cantidad">
+        </div>
+        <div class="chips">${quick.map((q) => `<button class="chip" data-q="${q}">${esc(qtyLabel(q, unit))}</button>`).join('')}</div>
+        <p class="muted center small" id="am-eq"></p>
+        <p class="macro-preview" id="am-prev"></p>
+        <div class="row-actions">
+          <button class="btn ghost" id="am-fav">${p.fav ? '★ Favorito' : '☆ Favorito'}</button>
+          ${onEdit ? '<button class="btn ghost" id="am-edit">Editar producto</button>' : ''}
+        </div>
+        <button class="btn primary full" id="am-ok">${esc(confirmLabel)}</button>`;
+      const inp = $('#am-q', body);
+      const read = () => Number(inp.value.replace(',', '.')) || 0;
+      const prev = () => {
+        const g = toBase(p, read(), unit);
+        const isB = unit === 'g' || unit === 'ml';
+        $('#am-eq', body).textContent = isB ? '' : `≈ ${fmt(g)} ${p.liquid ? 'ml' : 'g'}${!p.liquid && !p.tbspGrams && unit !== 'racion' ? ' (estimado)' : ''}`;
+        $('#am-prev', body).textContent = macroLine(macrosFor(p.per100, g));
+      };
+      inp.addEventListener('input', prev);
+      prev();
+      $$('[data-q]', body).forEach((b) => (b.onclick = () => { inp.value = String(b.dataset.q).replace('.', ','); prev(); }));
+      $$('[data-unit]', body).forEach((b) => (b.onclick = () => { unit = b.dataset.unit; draw(defQty(unit)); }));
+      $('#am-fav', body).onclick = (e) => { toggleFav('product', p.id); p.fav = !p.fav; e.target.textContent = p.fav ? '★ Favorito' : '☆ Favorito'; };
+      if (onEdit) $('#am-edit', body).onclick = () => { close(); onEdit(); };
+      $('#am-ok', body).onclick = () => {
+        const q = read();
+        if (!(q > 0)) { toast('Indica la cantidad'); return; }
+        close();
+        saveProduct({ ...p, lastUnit: unit, lastQty: q });
+        onDone({ qty: q, unit, grams: Math.round(toBase(p, q, unit) * 10) / 10 });
+      };
+      setTimeout(() => { inp.focus(); inp.select(); }, 300);
     };
-    setTimeout(() => { inp.focus(); inp.select(); }, 300);
+    draw(defQty(unit));
   });
 }

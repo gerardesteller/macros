@@ -15,11 +15,12 @@ export function defaultSlot() {
   return 'cena';
 }
 
-export function logProduct(p, slot, grams, extra = {}) {
+// amt = { qty, unit, grams } (grams = cantidad base: g, o ml en bebidas)
+export function logProduct(p, slot, amt, extra = {}) {
   addEntry({
-    date: state.date, slot, kind: 'product', refId: p.id, name: p.name,
-    amount: grams, unit: 'g', macros: macrosFor(p.per100, grams),
-    items: [{ productId: p.id, grams }], ...extra,
+    date: state.date, slot, kind: 'product', refId: p.id, name: p.name, liquid: !!p.liquid,
+    amount: amt.qty, unit: amt.unit, macros: macrosFor(p.per100, amt.grams),
+    items: [{ productId: p.id, grams: amt.grams }], ...extra,
   });
 }
 
@@ -38,8 +39,7 @@ export function logMeal(meal, slot, factor, extra = {}) {
 }
 
 function addProductFlow(p, slot, after) {
-  askAmount(p, (g) => { logProduct(p, slot, g); toast(`${p.name} añadido`); after?.(); }, {
-    initial: p.servingGrams || 100,
+  askAmount(p, (amt) => { logProduct(p, slot, amt); toast(`${p.name} añadido`); after?.(); }, {
     onEdit: () => productForm(p, (np) => addProductFlow(np, slot, after)),
   });
 }
