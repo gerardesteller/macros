@@ -1,6 +1,7 @@
 // Pantalla Hoy: progreso del día y comidas registradas.
-import { state, setDate, deleteEntry, updateEntry, addEntry, restoreInv } from '../store.js';
-import { targets, sumMacros, todayStr, addDays, scaleMacros } from '../calc.js';
+import { state, setDate, deleteEntry, updateEntry, addEntry, restoreInv, dayOf, saveDay } from '../store.js';
+import { balance, targetsFor, activityCard, activitySheet, freeDayCard, freeDaySheet, weekCard, weekSheet, ideasSheet, maybeCheckin } from './day.js';
+import { sumMacros, todayStr, addDays, scaleMacros } from '../calc.js';
 import { esc, $, ring, bar, fmt, macroLine, sheet, toast } from '../ui.js';
 import { openAdd, SLOTS, deductItems } from './add.js';
 import { expiringSoon, invItemSheet, invLabel } from './home.js';
@@ -16,8 +17,13 @@ function dateLabel(d) {
 }
 
 export function renderToday(root) {
-  const tg = targets(state.profile);
+  const wb = balance();
+  const day = dayOf(state.date);
+  const libre = day.dayType === 'libre';
+  const tg = targetsFor(state.date, wb);
   const total = sumMacros(state.diary.map((e) => e.macros));
+  const isToday = state.date === todayStr();
+  const rem = { kcal: Math.round(tg.kcal - total.kcal), p: Math.round(tg.p - total.p), c: Math.round(tg.c - total.c), f: Math.round(tg.f - total.f) };
   const bySlot = Object.keys(SLOTS).map((k) => ({ k, label: SLOTS[k], list: state.diary.filter((e) => e.slot === k) }));
 
   root.innerHTML = `
@@ -27,7 +33,8 @@ export function renderToday(root) {
       <button class="icon-btn" id="td-next" aria-label="Día siguiente">›</button>
     </header>
     ${state.date > todayStr() ? `<p class="note">Día planificado: lo que añadas aquí cuenta para ${esc(dateLabel(state.date).toLowerCase())}. Útil para meal prep.</p>` : ''}
-    ${state.date === todayStr() ? alertsCard() : ''}
+    ${isToday ? alertsCard() : ''}
+    ${libre ? freeDayCard(state.date) : `
     <section class="card summary">
       ${ring(total.kcal, tg.kcal, { sub: `de ${fmt(tg.kcal)} kcal`, label: 'Calorías' })}
       <div class="bars">
@@ -36,6 +43,9 @@ export function renderToday(root) {
         ${bar('Grasas', total.f, tg.f, 'g', 'm-f')}
       </div>
     </section>
+    ${isToday && state.diary.length && rem.kcal > 150 ? `<button class="btn full ideas-btn" id="td-ideas">Ideas para cerrar el día · faltan ${fmt(rem.kcal)} kcal${rem.p > 5 ? ` y ${fmt(rem.p)} g de proteína` : ''}</button>` : ''}`}
+    ${activityCard(state.date, tg)}
+    ${state.date <= todayStr() && !libre ? '<button class="link small-link" id="td-free">Marcar como día libre</button>' : ''}
     ${bySlot.map(({ k, label, list }) => {
       const s = sumMacros(list.map((e) => e.macros));
       return `<section class="card slot">
@@ -47,6 +57,7 @@ export function renderToday(root) {
         <button class="add-line" data-add="${k}">+ Añadir a ${label.toLowerCase()}</button>
       </section>`;
     }).join('')}
+    ${weekCard(wb)}
     <div class="spacer"></div>`;
 
   $('#td-prev', root).onclick = () => setDate(addDays(state.date, -1));
@@ -54,6 +65,14 @@ export function renderToday(root) {
   root.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => openAdd(b.dataset.add)));
   root.querySelectorAll('[data-inv]').forEach((b) => (b.onclick = () => invItemSheet(state.inventory.get(b.dataset.inv))));
   root.querySelectorAll('[data-eid]').forEach((b) => (b.onclick = () => editEntry(state.diary.find((e) => e.id === b.dataset.eid))));
+  const on = (id, fn) => { const el = $(id, root); if (el) el.onclick = fn; };
+  on('#act-open', () => activitySheet(state.date));
+  on('#wk-open', () => weekSheet());
+  on('#td-ideas', () => ideasSheet(rem));
+  on('#td-free', () => freeDaySheet(state.date));
+  on('#fd-edit', () => freeDaySheet(state.date));
+  on('#fd-normal', () => saveDay(state.date, { dayType: 'normal', aiEstimate: null, freeText: '' }));
+  maybeCheckin(state.date);
 }
 
 function alertsCard() {

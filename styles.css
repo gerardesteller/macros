@@ -162,3 +162,36 @@ button { font: inherit; color: inherit; }
 .alerts h2 { margin-bottom: 2px; }
 .seg.day .seg-btn { font-size: 13px; }
 .quick .btn[disabled] { opacity: .5; }
+.activity { display: block; width: 100%; text-align: left; border: 0; cursor: pointer; }
+.act-row { display: grid; grid-template-columns: 26px 1fr auto; gap: 6px; align-items: center; padding: 3px 0; font-size: 14px; }
+.act-ico { font-size: 16px; }
+.card-in { border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px 8px; margin-bottom: 10px; }
+.wk-foot { display: flex; justify-content: space-between; align-items: center; }
+.danger-t { color: var(--danger); }
+.rating { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.rating .chip { padding: 5px 11px; }
+.free { border: 1px solid var(--c); }
+.quote { font-style: italic; }
+.area { min-height: 110px; resize: vertical; font-family: inherit; }
+.row.static { cursor: default; }
+.week { display: block; width: 100%; text-align: left; border: 0; cursor: pointer; }
+.wk-mini { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin: 4px 0; }
+.pill { font-size: 12px; padding: 3px 9px; border-radius: 20px; font-weight: 600; }
+.pill.ok { background: var(--accent-soft); color: var(--accent); }
+.pill.warn { background: #f7e3c4; color: #8a5a12; }
+.wk-line { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.wchart { width: 100%; height: auto; display: block; margin: 6px 0; }
+.wc-target { fill: var(--line); }
+.wc-val { fill: var(--accent); }
+.wc-val.over { fill: var(--over); }
+.wc-val.libre { fill: var(--c); }
+.wc-lab { font-size: 12px; fill: var(--muted); }
+.wc-lab.today { fill: var(--text); font-weight: 700; }
+.idea { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.small-b { min-height: 36px; margin-top: 8px; font-size: 14px; }
+.ideas-btn { margin: -4px 0 12px; }
+.small-link { display: block; margin: -6px auto 8px; font-size: 14px; }
+.link.full { width: 100%; margin-top: 6px; }
+.steps-help { padding-left: 18px; margin: 0; font-size: 14px; }
+.steps-help li { margin-bottom: 6px; }
+.steps-help code { font-size: 12px; word-break: break-all; background: var(--bg); padding: 1px 4px; border-radius: 4px; }

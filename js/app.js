@@ -11,6 +11,7 @@ import { openAdd } from './views/add.js';
 import { scanProduct, askAmount } from './views/pickers.js';
 import { logProduct, defaultSlot, resetTargetDate } from './views/add.js';
 import { toast } from './ui.js';
+import { applyStepsFromUrl } from './views/day.js';
 
 const main = $('#main');
 const nav = $('#nav');
@@ -26,6 +27,7 @@ const STATIC = new Set(['perfil']);
 
 let lastRoute = null;
 let lastUid;
+let stepsApplied = false;
 
 function route() {
   return (location.hash.replace('#/', '') || 'hoy').split('?')[0];
@@ -51,6 +53,7 @@ function render(fromData = false) {
     return;
   }
   nav.hidden = false;
+  if (!stepsApplied) { stepsApplied = true; applyStepsFromUrl(); }
   let r = route();
   if (!ROUTES[r]) r = 'hoy';
   if (fromData && STATIC.has(r) && lastRoute === r) return;

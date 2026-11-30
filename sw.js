@@ -1,13 +1,13 @@
 // Service worker: guarda la app para que abra sin conexión.
 // Sube VERSION en cada publicación para que el móvil descargue los cambios.
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.3.0';
 const CACHE = `macros-${VERSION}`;
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
-  './js/app.js', './js/fb.js', './js/store.js', './js/calc.js', './js/off.js', './js/scanner.js', './js/ui.js', './js/units.js', './js/rules.js',
+  './js/app.js', './js/fb.js', './js/store.js', './js/calc.js', './js/off.js', './js/scanner.js', './js/ui.js', './js/units.js', './js/rules.js', './js/activity.js', './js/ai.js', './js/suggest.js', './js/views/day.js',
   './js/views/today.js', './js/views/add.js', './js/views/meals.js', './js/views/pickers.js',
   './js/views/profile.js', './js/views/login.js', './js/views/home.js',
-  './vendor/firebase.js', './vendor/zxing.min.js',
+  './vendor/firebase.js', './vendor/firebase-ai.js', './vendor/chunk-IAI7VPSP.js', './vendor/zxing.min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 

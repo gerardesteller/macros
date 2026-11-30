@@ -2,6 +2,7 @@
 // Firestore guarda una copia local, así que todo funciona sin conexión.
 import { db, collection, doc, setDoc, deleteDoc, onSnapshot, query, where } from './fb.js';
 import { todayStr } from './calc.js';
+import { weekDates } from './activity.js';
 
 export const state = {
   uid: null,
@@ -11,12 +12,17 @@ export const state = {
   meals: new Map(),
   inventory: new Map(),
   date: todayStr(),
-  diary: [],
+  diary: [],        // entradas del día seleccionado
+  weekDiary: [],    // entradas de la semana del día seleccionado
+  days: new Map(),  // fecha -> {steps, workouts, dayType, aiEstimate, freeText, checkinDone}
+  week: [],
 };
 
 const listeners = new Set();
 let unsubs = [];
 let diaryUnsub = null;
+let daysUnsub = null;
+let weekKey = null;
 
 export function subscribe(fn) {
   listeners.add(fn);
@@ -58,21 +64,48 @@ export function stop() {
   unsubs.forEach((u) => u());
   unsubs = [];
   if (diaryUnsub) diaryUnsub();
-  diaryUnsub = null;
-  Object.assign(state, { uid: null, profile: null, profileLoaded: false, products: new Map(), meals: new Map(), inventory: new Map(), diary: [] });
+  if (daysUnsub) daysUnsub();
+  diaryUnsub = null; daysUnsub = null; weekKey = null;
+  Object.assign(state, { uid: null, profile: null, profileLoaded: false, products: new Map(), meals: new Map(), inventory: new Map(), diary: [], weekDiary: [], days: new Map() });
 }
 
 export function setDate(date) {
   state.date = date;
-  if (diaryUnsub) diaryUnsub();
-  state.diary = [];
-  diaryUnsub = onSnapshot(query(userCol('diary'), where('date', '==', date)), (s) => {
-    state.diary = [];
-    s.forEach((d) => state.diary.push({ id: d.id, ...d.data() }));
-    state.diary.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-    emit();
-  });
+  const dates = weekDates(date);
+  const key = dates[0];
+  if (key !== weekKey) {
+    weekKey = key;
+    state.week = dates;
+    if (diaryUnsub) diaryUnsub();
+    if (daysUnsub) daysUnsub();
+    state.weekDiary = [];
+    state.days = new Map();
+    diaryUnsub = onSnapshot(query(userCol('diary'), where('date', '>=', dates[0]), where('date', '<=', dates[6])), (s) => {
+      const list = [];
+      s.forEach((d) => list.push({ id: d.id, ...d.data() }));
+      list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      state.weekDiary = list;
+      state.diary = list.filter((e) => e.date === state.date);
+      emit();
+    });
+    daysUnsub = onSnapshot(query(userCol('days'), where('date', '>=', dates[0]), where('date', '<=', dates[6])), (s) => {
+      state.days = mapFromSnap(s);
+      emit();
+    });
+  }
+  state.diary = state.weekDiary.filter((e) => e.date === date);
   emit();
+}
+
+export const dayOf = (date) => state.days.get(date) || { date };
+
+export function saveDay(date, patch) {
+  const cur = state.days.get(date) || { id: date, date };
+  const data = stamp({ ...cur, ...patch, id: date, date }, !state.days.has(date));
+  state.days.set(date, data);
+  write(setDoc(userDoc('days', date), data, { merge: true }));
+  emit();
+  return data;
 }
 
 const stamp = (obj, isNew) => {
