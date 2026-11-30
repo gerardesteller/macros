@@ -27,6 +27,7 @@ const STATIC = new Set(['perfil']);
 
 let lastRoute = null;
 let lastUid;
+let authReady = false;
 let stepsApplied = false;
 
 function route() {
@@ -34,6 +35,11 @@ function route() {
 }
 
 function render(fromData = false) {
+  if (!authReady) {
+    nav.hidden = true;
+    main.innerHTML = '<div class="loading">Cargando…</div>';
+    return;
+  }
   if (!state.uid) {
     nav.hidden = true;
     renderLogin(main);
@@ -68,7 +74,9 @@ function render(fromData = false) {
 
 onAuthStateChanged(auth, (user) => {
   const uid = user ? user.uid : null;
-  if (uid === lastUid) return;
+  const first = !authReady;
+  authReady = true;
+  if (uid === lastUid && !first) return;
   lastUid = uid;
   if (uid) start(uid);
   else stop();
