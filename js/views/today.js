@@ -1,8 +1,9 @@
 // Pantalla Hoy: progreso del día y comidas registradas.
-import { state, setDate, deleteEntry, updateEntry } from '../store.js';
+import { state, setDate, deleteEntry, updateEntry, addEntry, restoreInv } from '../store.js';
 import { targets, sumMacros, todayStr, addDays, scaleMacros } from '../calc.js';
 import { esc, $, ring, bar, fmt, macroLine, sheet, toast } from '../ui.js';
-import { openAdd, SLOTS } from './add.js';
+import { openAdd, SLOTS, deductItems } from './add.js';
+import { expiringSoon, invItemSheet, invLabel } from './home.js';
 import { entryLabel, UNITS } from '../units.js';
 
 function dateLabel(d) {
@@ -25,6 +26,8 @@ export function renderToday(root) {
       <h1 class="date-title">${esc(dateLabel(state.date))}</h1>
       <button class="icon-btn" id="td-next" aria-label="Día siguiente">›</button>
     </header>
+    ${state.date > todayStr() ? `<p class="note">Día planificado: lo que añadas aquí cuenta para ${esc(dateLabel(state.date).toLowerCase())}. Útil para meal prep.</p>` : ''}
+    ${state.date === todayStr() ? alertsCard() : ''}
     <section class="card summary">
       ${ring(total.kcal, tg.kcal, { sub: `de ${fmt(tg.kcal)} kcal`, label: 'Calorías' })}
       <div class="bars">
@@ -49,7 +52,17 @@ export function renderToday(root) {
   $('#td-prev', root).onclick = () => setDate(addDays(state.date, -1));
   $('#td-next', root).onclick = () => setDate(addDays(state.date, 1));
   root.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => openAdd(b.dataset.add)));
+  root.querySelectorAll('[data-inv]').forEach((b) => (b.onclick = () => invItemSheet(state.inventory.get(b.dataset.inv))));
   root.querySelectorAll('[data-eid]').forEach((b) => (b.onclick = () => editEntry(state.diary.find((e) => e.id === b.dataset.eid))));
+}
+
+function alertsCard() {
+  const soon = expiringSoon(1);
+  if (!soon.length) return '';
+  return `<section class="card alerts"><h2>Caduca pronto</h2>
+    ${soon.map((it) => `<button class="row" data-inv="${esc(it.id)}"><div class="row-main"><div class="row-title">${esc(it.name)}</div>
+      <div class="row-sub">${invLabel(it)}</div></div><span class="badge warn">Ver</span></button>`).join('')}
+  </section>`;
 }
 
 function editEntry(e) {
@@ -60,7 +73,9 @@ function editEntry(e) {
       <p class="macro-preview" id="ee-prev">${macroLine(e.macros)}</p>
       <label class="field"><span>Comida del día</span><select class="input" id="ee-slot">${Object.entries(SLOTS).map(([k, v]) => `<option value="${k}" ${k === e.slot ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <button class="btn primary full" id="ee-save">Guardar</button>
-      <button class="btn danger full" id="ee-del">Eliminar</button>`;
+      <button class="btn full" id="ee-copy">Copiar a mañana</button>
+      <button class="btn danger full" id="ee-del">Eliminar</button>
+      ${(e.deducted || []).length ? '<p class="muted small center">Al eliminarla, lo descontado vuelve a casa.</p>' : ''}`;
     const inp = $('#ee-a', body);
     const calc = () => {
       const a = Number(inp.value.replace(',', '.')) || 0;
@@ -71,10 +86,21 @@ function editEntry(e) {
     $('#ee-save', body).onclick = () => {
       const { a, macros, items } = calc();
       if (!(a > 0)) { toast('Cantidad no válida'); return; }
-      updateEntry({ ...e, amount: a, macros, items, slot: $('#ee-slot', body).value });
+      let deducted = e.deducted || [];
+      if (deducted.length && a !== e.amount) {
+        restoreInv(deducted);
+        deducted = deductItems(items);
+      }
+      updateEntry({ ...e, amount: a, macros, items, deducted, slot: $('#ee-slot', body).value });
       close();
     };
-    $('#ee-del', body).onclick = () => { deleteEntry(e.id); close(); toast('Eliminado'); };
+    $('#ee-copy', body).onclick = () => {
+      const { id, createdAt, updatedAt, deducted, ...rest } = e;
+      addEntry({ ...rest, date: addDays(e.date, 1), deducted: [] });
+      close();
+      toast('Copiado a mañana');
+    };
+    $('#ee-del', body).onclick = () => { restoreInv(e.deducted); deleteEntry(e.id); close(); toast('Eliminado'); };
   });
 }
 

@@ -9,7 +9,7 @@ import { renderProfile } from './views/profile.js';
 import { renderHome } from './views/home.js';
 import { openAdd } from './views/add.js';
 import { scanProduct, askAmount } from './views/pickers.js';
-import { logProduct, defaultSlot } from './views/add.js';
+import { logProduct, defaultSlot, resetTargetDate } from './views/add.js';
 import { toast } from './ui.js';
 
 const main = $('#main');
@@ -79,6 +79,7 @@ window.addEventListener('hashchange', () => render());
 $('#nav-add').onclick = () => openAdd();
 $('#nav-scan').onclick = () => {
   const slot = defaultSlot();
+  resetTargetDate();
   scanProduct((p) => askAmount(p, (amt) => { logProduct(p, slot, amt); toast(`${p.name} añadido`); }));
 };
 

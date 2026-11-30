@@ -1,5 +1,7 @@
 // Añadir comida al diario: productos, mains, sides, recetas y platos combinados.
-import { state, addEntry, uuid } from '../store.js';
+import { state, addEntry, uuid, deductInv, invFor, saveInv, saveProduct } from '../store.js';
+import { expiryFor } from '../rules.js';
+import { todayStr, addDays } from '../calc.js';
 import { macrosFor, mealMacros, scaleMacros } from '../calc.js';
 import { esc, $, $$, sheet, toast, fmt, macroLine } from '../ui.js';
 import { pickProduct, scanProduct, askAmount, productForm } from './pickers.js';
@@ -15,25 +17,67 @@ export function defaultSlot() {
   return 'cena';
 }
 
-// amt = { qty, unit, grams } (grams = cantidad base: g, o ml en bebidas)
+// Al abrir un paquete, la caducidad pasa a la de "abierto" si es más corta.
+const onOpen = (product) => (it) => {
+  const opened = expiryFor(product, { zone: it.zone, opened: true });
+  return { openedAt: Date.now(), expiresAt: Math.min(it.expiresAt || Infinity, opened) };
+};
+
+// Descuenta de casa los ingredientes (lista de {productId, grams}).
+export function deductItems(items) {
+  const taken = [];
+  for (const it of items) {
+    const prod = state.products.get(it.productId) || { name: '' };
+    taken.push(...deductInv(it.productId, it.grams, { onOpen: onOpen(prod) }));
+  }
+  return taken;
+}
+
+export const hasInventory = (items) => items.some((it) => invFor(it.productId).length);
+
+// Día al que se añaden las comidas desde la hoja Añadir (hoy o mañana para meal prep).
+let targetDate = null;
+const entryDate = () => targetDate || state.date;
+export const resetTargetDate = () => { targetDate = null; };
+
+// amt = { qty, unit, grams, deduct?, portions?, stash? } (grams = g, o ml en bebidas)
 export function logProduct(p, slot, amt, extra = {}) {
+  if (amt.portions) {
+    const first = invFor(p.id)[0];
+    if (first) saveInv({ ...first, portionSize: amt.portions.size, portionCount: amt.portions.count });
+    saveProduct({ ...state.products.get(p.id), servingGrams: amt.portions.size });
+  }
+  const items = [{ productId: p.id, grams: amt.grams }];
+  const deducted = amt.deduct ? deductItems(items) : [];
+  if (amt.stash) {
+    const now = Date.now();
+    saveInv({
+      productId: p.id, name: p.name, zone: amt.stash.zone, qty: amt.stash.qty, initialQty: amt.stash.qty + amt.grams,
+      purchasedAt: now, openedAt: now, expiresAt: expiryFor(p, { zone: amt.stash.zone, opened: true }),
+    });
+  }
   addEntry({
-    date: state.date, slot, kind: 'product', refId: p.id, name: p.name, liquid: !!p.liquid,
+    date: entryDate(), slot, kind: 'product', refId: p.id, name: p.name, liquid: !!p.liquid,
     amount: amt.qty, unit: amt.unit, macros: macrosFor(p.per100, amt.grams),
-    items: [{ productId: p.id, grams: amt.grams }], ...extra,
+    items, deducted, ...extra,
   });
 }
 
 // factor: raciones (receta) o multiplicador de la porción guardada (main/side)
-export function logMeal(meal, slot, factor, extra = {}) {
+export function mealItems(meal, factor) {
+  const perUnit = meal.type === 'receta' ? 1 / Math.max(1, meal.servings || 1) : 1;
+  return (meal.items || []).map((it) => ({ productId: it.productId, grams: Math.round(it.grams * perUnit * factor) }));
+}
+
+export function logMeal(meal, slot, factor, extra = {}, { deduct = true } = {}) {
   const mm = mealMacros(meal, state.products);
   const base = meal.type === 'receta' ? mm.perServing : mm.total;
-  const perUnit = meal.type === 'receta' ? 1 / Math.max(1, meal.servings || 1) : 1;
+  const items = mealItems(meal, factor);
+  const deducted = deduct ? deductItems(items) : [];
   addEntry({
-    date: state.date, slot, kind: 'meal', refId: meal.id, name: meal.name, mealType: meal.type,
+    date: entryDate(), slot, kind: 'meal', refId: meal.id, name: meal.name, mealType: meal.type,
     amount: factor, unit: meal.type === 'receta' ? 'ración' : '×',
-    macros: scaleMacros(base, factor),
-    items: (meal.items || []).map((it) => ({ productId: it.productId, grams: Math.round(it.grams * perUnit * factor) })),
+    macros: scaleMacros(base, factor), items, deducted,
     ...extra,
   });
 }
@@ -55,6 +99,7 @@ function askFactor(meal, onDone) {
       <div class="amount"><input class="input big" id="mf-x" inputmode="decimal" value="1"><span class="unit">${isRec ? 'raciones' : '×'}</span></div>
       <div class="chips">${opts.map((o) => `<button class="chip" data-x="${o}">${fmt(o, 2)}</button>`).join('')}</div>
       <p class="macro-preview" id="mf-prev"></p>
+      ${hasInventory(meal.items || []) ? '<label class="switch inv-box"><input type="checkbox" id="mf-deduct" checked> Descontar ingredientes de casa</label>' : ''}
       <button class="btn primary full" id="mf-ok">Añadir</button>`;
     const inp = $('#mf-x', body);
     const prev = () => { $('#mf-prev', body).textContent = macroLine(scaleMacros(base, Number(inp.value.replace(',', '.')) || 0)); };
@@ -64,8 +109,9 @@ function askFactor(meal, onDone) {
     $('#mf-ok', body).onclick = () => {
       const x = Number(inp.value.replace(',', '.'));
       if (!(x > 0)) { toast('Indica la cantidad'); return; }
+      const d = $('#mf-deduct', body);
       close();
-      onDone(x);
+      onDone(x, { deduct: d ? d.checked : false });
     };
   });
 }
@@ -80,10 +126,14 @@ function mealRow(m) {
 }
 
 export function openAdd(slot = defaultSlot()) {
+  targetDate = state.date;
+  const d0 = state.date, d1 = addDays(state.date, 1);
+  const dayName = (d) => (d === todayStr() ? 'Hoy' : d === addDays(todayStr(), 1) ? 'Mañana' : d.slice(8) + '/' + d.slice(5, 7));
   sheet('Añadir', (body, close) => {
     let tab = 'recientes';
     const draw = () => {
       body.innerHTML = `
+        <div class="seg day">${[d0, d1].map((d) => `<button class="seg-btn ${d === targetDate ? 'on' : ''}" data-day="${d}">Para ${dayName(d).toLowerCase()}</button>`).join('')}</div>
         <div class="seg">${Object.entries(SLOTS).map(([k, v]) => `<button class="seg-btn ${k === slot ? 'on' : ''}" data-slot="${k}">${v}</button>`).join('')}</div>
         <div class="quick">
           <button class="btn" id="ad-scan">Escanear</button>
@@ -117,6 +167,8 @@ export function openAdd(slot = defaultSlot()) {
       }).join('');
     };
     body.addEventListener('click', (e) => {
+      const dd = e.target.closest('[data-day]');
+      if (dd) { targetDate = dd.dataset.day; draw(); return; }
       const s = e.target.closest('[data-slot]');
       if (s) { slot = s.dataset.slot; draw(); return; }
       const t = e.target.closest('[data-tab]');
@@ -129,7 +181,7 @@ export function openAdd(slot = defaultSlot()) {
       if (mr && tab !== 'plato') {
         const meal = state.meals.get(mr.dataset.mid);
         close();
-        askFactor(meal, (x) => { logMeal(meal, slot, x); toast(`${meal.name} añadido`); });
+        askFactor(meal, (x, opt) => { logMeal(meal, slot, x, {}, opt); toast(`${meal.name} añadido`); });
       }
     });
     draw();
@@ -191,7 +243,7 @@ function plate(c, slot, close) {
       const names = [...sel.keys()].map((id) => state.meals.get(id).name);
       for (const [id, x] of sel) logMeal(state.meals.get(id), slot, x, { groupId, groupName: names.join(' + ') });
       close();
-      toast('Plato añadido');
+      toast(targetDate !== todayStr() && targetDate > todayStr() ? 'Plato planificado' : 'Plato añadido');
     }
   };
   draw();

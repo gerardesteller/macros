@@ -9,6 +9,7 @@ export const state = {
   profileLoaded: false,
   products: new Map(),
   meals: new Map(),
+  inventory: new Map(),
   date: todayStr(),
   diary: [],
 };
@@ -48,6 +49,7 @@ export function start(uid) {
     }),
     onSnapshot(userCol('products'), (s) => { state.products = mapFromSnap(s); emit(); }),
     onSnapshot(userCol('meals'), (s) => { state.meals = mapFromSnap(s); emit(); }),
+    onSnapshot(userCol('inventory'), (s) => { state.inventory = mapFromSnap(s); emit(); }),
   );
   setDate(state.date);
 }
@@ -57,7 +59,7 @@ export function stop() {
   unsubs = [];
   if (diaryUnsub) diaryUnsub();
   diaryUnsub = null;
-  Object.assign(state, { uid: null, profile: null, profileLoaded: false, products: new Map(), meals: new Map(), diary: [] });
+  Object.assign(state, { uid: null, profile: null, profileLoaded: false, products: new Map(), meals: new Map(), inventory: new Map(), diary: [] });
 }
 
 export function setDate(date) {
@@ -148,4 +150,53 @@ export function toggleFav(kind, id) {
   const item = map.get(id);
   if (!item) return;
   write(setDoc(userDoc(col, id), { fav: !item.fav }, { merge: true }));
+}
+
+// ---------- Inventario (nevera, congelador, despensa) ----------
+// item: { id, productId, name, zone, qty (g o ml que quedan), initialQty, portionSize?,
+//         expiresAt, openedAt?, frozenAt?, purchasedAt }
+
+export function saveInv(item) {
+  const isNew = !item.id || !state.inventory.has(item.id);
+  const id = item.id || uuid();
+  const data = stamp({ ...item, id }, isNew);
+  state.inventory.set(id, data);
+  write(setDoc(userDoc('inventory', id), data, { merge: true }));
+  return data;
+}
+
+export function deleteInv(id) {
+  state.inventory.delete(id);
+  write(deleteDoc(userDoc('inventory', id)));
+}
+
+// Lo que hay de un producto, listo para usar (sin congelador), primero lo que caduca antes.
+export function invFor(productId, { includeFrozen = false } = {}) {
+  return [...state.inventory.values()]
+    .filter((i) => i.productId === productId && i.qty > 0 && (includeFrozen || i.zone !== 'congelador'))
+    .sort((a, b) => (a.openedAt ? 0 : 1) - (b.openedAt ? 0 : 1) || (a.expiresAt || Infinity) - (b.expiresAt || Infinity));
+}
+
+// Resta del inventario. Devuelve lo descontado para poder devolverlo si se borra la comida.
+export function deductInv(productId, grams, { onOpen } = {}) {
+  let left = grams;
+  const taken = [];
+  for (const it of invFor(productId)) {
+    if (left <= 0) break;
+    const take = Math.min(it.qty, left);
+    left -= take;
+    const qty = Math.round((it.qty - take) * 10) / 10;
+    taken.push({ invId: it.id, grams: take, snapshot: { ...it } });
+    if (qty <= 0.5) deleteInv(it.id);
+    else saveInv({ ...it, qty, ...(it.openedAt ? {} : onOpen ? onOpen(it) : { openedAt: Date.now() }) });
+  }
+  return taken;
+}
+
+export function restoreInv(taken = []) {
+  for (const t of taken) {
+    const cur = state.inventory.get(t.invId);
+    if (cur) saveInv({ ...cur, qty: Math.round((cur.qty + t.grams) * 10) / 10 });
+    else if (t.snapshot) saveInv({ ...t.snapshot, qty: Math.round(t.grams * 10) / 10 });
+  }
 }

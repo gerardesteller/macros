@@ -23,7 +23,7 @@ try {
 } catch {
   cache = undefined;
 }
-export const db = initializeFirestore(app, cache ? { localCache: cache } : {});
+export const db = initializeFirestore(app, { ignoreUndefinedProperties: true, ...(cache ? { localCache: cache } : {}) });
 
 export const login = {
   google: () => signInWithPopup(auth, new GoogleAuthProvider()),
