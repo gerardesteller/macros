@@ -8,12 +8,12 @@ Fase actual: **0 y 1** (inicio de sesión, objetivos, escáner, diario, mains, s
 
 1. Sube todo el contenido de esta carpeta a la raíz del repositorio `macros`.
 2. En GitHub: *Settings → Pages → Build and deployment → Source: Deploy from a branch*, rama `main`, carpeta `/ (root)` → *Save*.
-3. En un par de minutos estará en `https://gerardesteller.github.io/macros/`.
+3. En un par de minutos estará en `https://userge79883218.github.io/macros/`.
 
 ## Configuración de Firebase (una sola vez)
 
 - **Reglas de Firestore:** copia el contenido de `firestore.rules` en *Firestore Database → Reglas* y pulsa *Publicar*.
-- **Dominio autorizado:** *Authentication → Configuración → Dominios autorizados* → añade `gerardesteller.github.io`.
+- **Dominio autorizado:** *Authentication → Configuración → Dominios autorizados* → añade `userge79883218.github.io`.
 - **Email y contraseña:** *Authentication → Método de inicio de sesión* → activa *Correo electrónico/contraseña*. Sirve de alternativa si el acceso con Google falla dentro de la app instalada.
 
 ## Instalar en el iPhone
