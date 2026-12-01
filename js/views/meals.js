@@ -40,7 +40,7 @@ export function renderMeals(root) {
       <header class="topbar"><h1>Comidas</h1></header>
       <div class="tabs">${tabs.map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}</div>
       <section class="card">${content}</section>
-      ${tab === 'receta' ? `<div class="quick"><button class="btn" id="ml-cat">Recetas de ejemplo</button><button class="btn" id="ml-disc">Descubrir con lo que tengo</button></div>` : ''}
+      ${tab === 'receta' ? `<div class="quick"><button class="btn" id="ml-cat">Recetario y ejemplos</button><button class="btn" id="ml-disc">Descubrir con lo que tengo</button></div>` : ''}
       <button class="btn primary full" id="ml-new">+ ${tab === 'productos' ? 'Nuevo producto' : `Nuevo ${TYPE_LABEL[tab].toLowerCase()}`}</button>
       <div class="spacer"></div>`;
   };
@@ -114,7 +114,7 @@ export function editMeal(meal) {
             <button class="icon-btn" data-rm="${i}" aria-label="Quitar">✕</button></div>`;
         }).join('') || '<p class="muted pad">Añade los ingredientes con sus gramos.</p>'}</div>
         <button class="btn full" id="em-add">+ Añadir ingrediente</button>
-        ${m.notes ? `<details class="fc-more"><summary class="small">Ingredientes de la receta original</summary><pre class="notes">${esc(m.notes)}</pre></details>` : ''}
+        ${m.notes ? `<details class="fc-more"><summary class="small">Receta original: ingredientes y preparación</summary><pre class="notes">${esc(m.notes)}</pre></details>` : ''}
         ${m.sourceUrl ? `<p class="small"><a href="${esc(m.sourceUrl)}" target="_blank" rel="noopener">Ver la receta completa</a></p>` : ''}
         <div class="chips">${Object.entries(TAGS).map(([k, v]) => `<button class="chip ${m.tags.includes(k) ? 'on' : ''}" data-tag="${k}">${v}</button>`).join('')}</div>
         <p class="macro-preview">${isRec ? `Total: ${macroLine(mm.total)}<br>Por ración: ${macroLine(mm.perServing)}` : `${fmt(mm.grams)} g · ${macroLine(mm.total)}`}</p>

@@ -1,10 +1,10 @@
 // Service worker: guarda la app para que abra sin conexión.
 // Sube VERSION en cada publicación para que el móvil descargue los cambios.
-const VERSION = 'v1.13.0';
+const VERSION = 'v1.14.0';
 const CACHE = `macros-${VERSION}`;
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest',
-  './js/app.js', './js/fb.js', './js/store.js', './js/calc.js', './js/off.js', './js/scanner.js', './js/ui.js', './js/units.js', './js/rules.js', './js/activity.js', './js/ai.js', './js/suggest.js', './js/foods.js', './js/trends.js', './js/views/shopping.js', './js/weight.js', './js/views/weightview.js', './js/views/protein.js', './js/prepost.js', './js/views/prepostview.js', './js/views/receipt.js', './js/optimize.js', './js/catalog.js', './js/views/discover.js', './js/views/day.js', './js/views/entrytools.js',
+  './js/app.js', './js/fb.js', './js/store.js', './js/calc.js', './js/off.js', './js/scanner.js', './js/ui.js', './js/units.js', './js/rules.js', './js/activity.js', './js/ai.js', './js/suggest.js', './js/foods.js', './js/trends.js', './js/views/shopping.js', './js/weight.js', './js/views/weightview.js', './js/views/protein.js', './js/prepost.js', './js/views/prepostview.js', './js/views/receipt.js', './js/optimize.js', './js/catalog.js', './js/views/discover.js', './recetario.json', './js/views/day.js', './js/views/entrytools.js',
   './js/views/today.js', './js/views/add.js', './js/views/meals.js', './js/views/pickers.js',
   './js/views/profile.js', './js/views/login.js', './js/views/home.js',
   './vendor/firebase.js', './vendor/firebase-ai.js', './vendor/chunk-IAI7VPSP.js', './vendor/zxing.min.js',
