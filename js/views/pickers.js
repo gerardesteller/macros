@@ -156,7 +156,8 @@ export function productForm(p, onSaved, { note = '' } = {}) {
         <label class="field"><span>Grasa</span><input class="input" id="pf-f" inputmode="decimal" value="${esc(v.per100.f)}"></label>
       </div>
       <label class="switch"><input type="checkbox" id="pf-liq" ${v.liquid ? 'checked' : ''}> Es una bebida o líquido (valores por 100 ml)</label>
-      <label class="field"><span>Gramos o ml por ración o unidad (opcional)</span><input class="input" id="pf-serv" inputmode="decimal" value="${esc(v.servingGrams || '')}" placeholder="p. ej. 60 para un huevo, 330 para una lata"></label>
+      <label class="field"><span>Peso de 1 unidad o ración (opcional)</span><input class="input" id="pf-serv" inputmode="decimal" value="${esc(v.servingGrams || '')}" placeholder="p. ej. 125 (1 yogur), 330 (1 lata), 30 (1 loncha)"></label>
+      <p class="muted small help">No es el paquete entero ni lo que vas a comer ahora: sirve para poder apuntar luego "1 unidad" o "2 raciones" sin pesar. Lo que comes lo indicas en el paso siguiente, y lo que trae el paquete, en Casa.</p>
       <label class="field"><span>Peso de 1 cucharada en g (opcional, si no se estima)</span><input class="input" id="pf-tbsp" inputmode="decimal" value="${esc(v.tbspGrams || '')}" placeholder="p. ej. 10 para aceite"></label>
       ${v.barcode ? `<p class="muted small">Código: ${esc(v.barcode)}</p>` : ''}
       <button class="btn primary full" id="pf-save">Guardar</button>`;

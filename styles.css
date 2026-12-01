@@ -197,3 +197,4 @@ button { font: inherit; color: inherit; }
 .steps-help code { font-size: 12px; word-break: break-all; background: var(--bg); padding: 1px 4px; border-radius: 4px; }
 .login-err { background: #fbe4e1; color: #8e2a1f; border-radius: 12px; padding: 10px 12px; font-size: 14px; text-align: left; margin: 10px 0 0; }
 .fake-search { text-align: left; color: var(--muted); cursor: pointer; flex: 1; }
+.help { margin: -4px 0 10px; }
