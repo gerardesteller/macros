@@ -95,12 +95,13 @@ export function addToHome(p, { next } = {}) {
       body.innerHTML = `
         <div class="seg">${Object.entries(ZONES).map(([k, v]) => `<button class="seg-btn ${k === z ? 'on' : ''}" data-z="${k}">${v}</button>`).join('')}</div>
         <div class="grid2">
-          <label class="field"><span>Cantidad</span><input class="input" id="ah-q" inputmode="decimal" value="${esc($('#ah-q', body)?.value || '')}" placeholder="${p.servingGrams ? '6' : '650'}"></label>
+          <label class="field"><span>Cantidad</span><input class="input" id="ah-q" inputmode="decimal" value="${esc($('#ah-q', body)?.value ?? (p.packageQty || ''))}" placeholder="${p.servingGrams ? '6' : '650'}"></label>
           <label class="field"><span>Unidad</span><select class="input" id="ah-u">
-            <option value="base">${base}</option>
-            <option value="uds" ${p.servingGrams ? 'selected' : ''}>unidades${p.servingGrams ? ` (${fmt(p.servingGrams)} ${base})` : ''}</option>
+            <option value="base" ${p.packageQty ? 'selected' : ''}>${base}</option>
+            <option value="uds" ${p.servingGrams && !p.packageQty ? 'selected' : ''}>unidades${p.servingGrams ? ` (${fmt(p.servingGrams)} ${base})` : ''}</option>
           </select></label>
         </div>
+        ${p.packageQty ? `<p class="muted small help">Según el producto, el paquete trae <b>${fmt(p.packageQty)} ${base}</b>${p.packageCount && p.servingGrams ? ` (${p.packageCount} × ${fmt(p.servingGrams)} ${base})` : ''}. Comprueba que coincide con tu compra; si has comprado varios, multiplícalo.</p>` : ''}
         <label class="field" id="ah-per-f" ${p.servingGrams ? 'hidden' : ''}><span>Peso de cada unidad (${base})</span><input class="input" id="ah-per" inputmode="decimal"></label>
         <label class="field"><span>Caduca (${esc(cat.label.toLowerCase())}: fecha estimada, cámbiala si quieres)</span>
           <input class="input" type="date" id="ah-exp" value="${new Date(exp).toISOString().slice(0, 10)}"></label>

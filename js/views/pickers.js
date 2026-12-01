@@ -156,6 +156,8 @@ export function productForm(p, onSaved, { note = '' } = {}) {
         <label class="field"><span>Grasa</span><input class="input" id="pf-f" inputmode="decimal" value="${esc(v.per100.f)}"></label>
       </div>
       <label class="switch"><input type="checkbox" id="pf-liq" ${v.liquid ? 'checked' : ''}> Es una bebida o líquido (valores por 100 ml)</label>
+      <label class="field"><span>Contenido del paquete (g o ml en total, opcional)</span><input class="input" id="pf-pack" inputmode="decimal" value="${esc(v.packageQty || '')}" placeholder="p. ej. 650"></label>
+      ${v.packageQty ? `<p class="muted small help">Dato de Open Food Facts${v.packageText ? ` («${esc(v.packageText)}»)` : ''}${v.packageCount ? ` · ${v.packageCount} unidades` : ''}. Compruébalo con tu envase: a veces el mismo código se vende en otros tamaños.</p>` : ''}
       <label class="field"><span>Peso de 1 unidad o ración (opcional)</span><input class="input" id="pf-serv" inputmode="decimal" value="${esc(v.servingGrams || '')}" placeholder="p. ej. 125 (1 yogur), 330 (1 lata), 30 (1 loncha)"></label>
       <p class="muted small help">No es el paquete entero ni lo que vas a comer ahora: sirve para poder apuntar luego "1 unidad" o "2 raciones" sin pesar. Lo que comes lo indicas en el paso siguiente, y lo que trae el paquete, en Casa.</p>
       <label class="field"><span>Peso de 1 cucharada en g (opcional, si no se estima)</span><input class="input" id="pf-tbsp" inputmode="decimal" value="${esc(v.tbspGrams || '')}" placeholder="p. ej. 10 para aceite"></label>
@@ -171,6 +173,7 @@ export function productForm(p, onSaved, { note = '' } = {}) {
         brand: $('#pf-brand', body).value.trim(),
         per100: { kcal: num('#pf-kcal'), p: num('#pf-p'), c: num('#pf-c'), f: num('#pf-f') },
         servingGrams: num('#pf-serv') || null,
+        packageQty: num('#pf-pack') || null,
         tbspGrams: num('#pf-tbsp') || null,
         liquid: $('#pf-liq', body).checked,
         complete: true,
@@ -195,7 +198,7 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
   const first = inv[0];
   const firstUse = first && !first.openedAt && !first.portionSize;
   const base = p.liquid ? 'ml' : 'g';
-  const ex = { deduct: true, portions: '', stash: false, stashQty: '', stashUnit: base, stashZone: categoryOf(p).zone === 'congelador' ? 'nevera' : categoryOf(p).zone };
+  const ex = { deduct: true, portions: '', stash: false, stashQty: p.packageQty ? '' : '', stashUnit: base, stashZone: categoryOf(p).zone === 'congelador' ? 'nevera' : categoryOf(p).zone };
   sheet(p.name, (body, close) => {
     const draw = (qty) => {
       const isBase = unit === 'g' || unit === 'ml';
@@ -220,6 +223,7 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
           <div class="inv-box">
             <label class="switch"><input type="checkbox" id="am-stash" ${ex.stash ? 'checked' : ''}> Guardar en casa lo que queda</label>
             ${ex.stash ? `<div class="grid3 stash">
+              ${p.packageQty ? `<p class="muted small help span3">Paquete de ${fmt(p.packageQty)} ${base} menos lo que comes ahora. Corrígelo si no es así.</p>` : ''}
               <label class="field"><span>Queda</span><input class="input" id="am-sq" inputmode="decimal" value="${esc(ex.stashQty)}" placeholder="0"></label>
               <label class="field"><span>Unidad</span><select class="input" id="am-su">
                 <option value="${base}" ${ex.stashUnit === base ? 'selected' : ''}>${base}</option>
@@ -244,7 +248,14 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
       const sync = () => {
         if ($('#am-deduct', body)) ex.deduct = $('#am-deduct', body).checked;
         if ($('#am-portions', body)) ex.portions = Math.max(0, parseInt($('#am-portions', body).value, 10) || 0) || '';
-        if ($('#am-stash', body)) ex.stash = $('#am-stash', body).checked;
+        if ($('#am-stash', body)) {
+          const was = ex.stash;
+          ex.stash = $('#am-stash', body).checked;
+          if (ex.stash && !was && !ex.stashQty && p.packageQty) {
+            const eaten = toBase(p, Number($('#am-q', body).value.replace(',', '.')) || 0, unit);
+            ex.stashQty = String(Math.max(0, Math.round(p.packageQty - eaten)));
+          }
+        }
         if ($('#am-sq', body)) ex.stashQty = $('#am-sq', body).value;
         if ($('#am-su', body)) ex.stashUnit = $('#am-su', body).value;
         if ($('#am-sz', body)) ex.stashZone = $('#am-sz', body).value;
