@@ -52,12 +52,56 @@ export async function lookupBarcode(code) {
   return toProduct({ code, ...data.product });
 }
 
-export async function searchByName(text) {
-  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(text)}&search_simple=1&action=process&json=1&page_size=24&sort_by=unique_scans_n&lc=es&fields=${FIELDS}`;
+// Búsqueda por nombre. Open Food Facts limita las búsquedas a 10 por minuto y el buscador antiguo es lento,
+// así que: primero el buscador nuevo (search-a-licious), si falla el antiguo; caché por texto y
+// se cancela la búsqueda anterior si escribes otra cosa.
+const searchCache = new Map();
+let inflight = null;
+
+const pickText = (v) => (v && typeof v === 'object' ? v.es || v.en || v.main || Object.values(v)[0] : v) || '';
+
+async function fetchJSON(url, ms, signal) {
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), 10000);
-  const res = await fetch(url, { signal: ctl.signal }).finally(() => clearTimeout(t));
-  if (!res.ok) return [];
-  const data = await res.json();
+  const t = setTimeout(() => ctl.abort(), ms);
+  const onAbort = () => ctl.abort();
+  signal?.addEventListener('abort', onAbort);
+  try {
+    const res = await fetch(url, { signal: ctl.signal });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  } finally {
+    clearTimeout(t);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+async function searchNew(text, signal) {
+  const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(text)}&page_size=24&langs=es,en&fields=code,product_name,brands,quantity,product_quantity,product_quantity_unit,serving_quantity,nutriments,image_front_small_url`;
+  const data = await fetchJSON(url, 8000, signal);
+  return (data.hits || []).filter((h) => h.code).map((h) => toProduct({
+    ...h, product_name: pickText(h.product_name), brands: Array.isArray(h.brands) ? h.brands.join(',') : pickText(h.brands),
+  }));
+}
+
+async function searchOld(text, signal) {
+  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(text)}&search_simple=1&action=process&json=1&page_size=24&sort_by=unique_scans_n&lc=es&fields=${FIELDS}`;
+  const data = await fetchJSON(url, 20000, signal);
   return (data.products || []).filter((p) => p.code).map(toProduct);
+}
+
+export async function searchByName(text) {
+  const key = text.trim().toLowerCase();
+  if (searchCache.has(key)) return searchCache.get(key);
+  inflight?.abort();
+  const ctl = new AbortController();
+  inflight = ctl;
+  let out;
+  try {
+    out = await searchNew(key, ctl.signal);
+  } catch (e) {
+    if (ctl.signal.aborted) throw Object.assign(new Error('aborted'), { aborted: true });
+    out = await searchOld(key, ctl.signal);
+  }
+  searchCache.set(key, out);
+  return out;
 }

@@ -20,7 +20,7 @@ export function productRow(p, extra = '') {
 function offRow(p, i) {
   return `<button class="row" data-off="${i}">
     <div class="row-main"><div class="row-title">${esc(p.name)}</div>
-    <div class="row-sub">${esc(p.brand || '')}${p.brand ? ' · ' : ''}${p.complete ? `${fmt(p.per100.kcal)} kcal · P ${fmt(p.per100.p, 1)} / 100 g` : 'sin datos nutricionales'}</div></div>
+    <div class="row-sub">${esc(p.brand || '')}${p.brand ? ' · ' : ''}${p.complete ? `${fmt(p.per100.kcal)} kcal · P ${fmt(p.per100.p, 1)} / 100 g` : 'toca para ver sus datos'}</div></div>
     <span class="badge">OFF</span></button>`;
 }
 
@@ -71,11 +71,17 @@ export function pickProduct(onPick, title = 'Elegir producto', initial = '') {
         offBox.innerHTML = offResults.length
           ? `<h3 class="sec">Productos de supermercado (Open Food Facts)</h3><div class="list">${offResults.map(offRow).join('')}</div>`
           : `<p class="muted pad">No hay productos de supermercado con ese nombre. Prueba con otras palabras o la marca.</p>`;
-      } catch {
-        offBox.innerHTML = `<p class="muted pad">No se ha podido buscar en Open Food Facts ahora mismo (sin conexión o servicio lento).</p>`;
+      } catch (err) {
+        if (err && err.aborted) return; // se ha escrito otra cosa: manda la búsqueda nueva
+        if (q.value.trim() !== t) return;
+        offBox.innerHTML = `<div class="muted pad">Open Food Facts no responde ahora mismo (tiene un límite de búsquedas por minuto).
+          <button class="link" id="pp-retry">Reintentar</button><br>Mientras tanto puedes usar los alimentos básicos, escanear el código o crear el producto.</div>`;
+        const r = $('#pp-retry', body);
+        if (r) r.onclick = searchOff;
       }
     };
-    q.addEventListener('input', () => { renderLocal(); clearTimeout(timer); timer = setTimeout(searchOff, 700); });
+    q.addEventListener('input', () => { renderLocal(); clearTimeout(timer); timer = setTimeout(searchOff, 1100); });
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(timer); searchOff(); q.blur(); } });
     renderLocal();
     if (initial) searchOff();
     setTimeout(() => q.focus(), 300);
@@ -96,8 +102,12 @@ export function pickProduct(onPick, title = 'Elegir producto', initial = '') {
         const p = offResults[Number(o.dataset.off)];
         close();
         const existing = p.barcode && findProductByBarcode(p.barcode);
-        if (existing) onPick(existing);
-        else productForm(p, onPick);
+        if (existing) { onPick(existing); return; }
+        if (p.complete) { productForm(p, onPick); return; }
+        // El buscador no trae los datos nutricionales: se piden al abrir el producto.
+        toast('Cargando datos del producto…');
+        lookupBarcode(p.barcode).then((full) => productForm(full || p, onPick, full?.complete ? {} : { note: 'Faltan datos nutricionales: complétalos con la etiqueta o léela con la cámara.' }))
+          .catch(() => productForm(p, onPick, { note: 'Sin conexión: completa los datos con la etiqueta.' }));
       }
     });
     $('#pp-scan', body).onclick = () => { close(); scanProduct(onPick); };
