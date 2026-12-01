@@ -16,6 +16,74 @@ export function toast(msg) {
   setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2200);
 }
 
+// Aviso con un botón (p. ej. "Deshacer").
+export function toastAction(msg, label, fn, ms = 4500) {
+  document.querySelectorAll('.toast.action').forEach((x) => x.remove());
+  const t = document.createElement('div');
+  t.className = 'toast action';
+  t.innerHTML = `<span>${esc(msg)}</span><button class="toast-btn">${esc(label)}</button>`;
+  document.body.appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  const hide = () => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); };
+  const timer = setTimeout(hide, ms);
+  t.querySelector('.toast-btn').onclick = () => { clearTimeout(timer); hide(); fn(); };
+}
+
+// Deslizar hacia la izquierda para eliminar. Las filas van dentro de <div class="swipe" data-swipe="id">.
+// onDelete(id) se llama al soltar pasada la mitad (o al tocar "Eliminar" si se deja abierta).
+export function enableSwipe(root, onDelete) {
+  if (root.dataset.swipeBound) { root._swipeDelete = onDelete; return; }
+  root.dataset.swipeBound = '1';
+  root._swipeDelete = onDelete;
+  let st = null;
+  const reset = (el) => { el.style.transition = 'transform .2s'; el.style.transform = ''; el.parentElement.classList.remove('open', 'armed'); };
+  root.addEventListener('touchstart', (e) => {
+    const box = e.target.closest('.swipe');
+    if (!box || e.touches.length !== 1) return;
+    root.querySelectorAll('.swipe.open').forEach((b) => { if (b !== box) reset(b.querySelector('.swipe-row')); });
+    const row = box.querySelector('.swipe-row');
+    st = { box, row, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, lock: null, base: box.classList.contains('open') ? -88 : 0 };
+    row.style.transition = 'none';
+  }, { passive: true });
+  root.addEventListener('touchmove', (e) => {
+    if (!st) return;
+    const dx = e.touches[0].clientX - st.x, dy = e.touches[0].clientY - st.y;
+    if (st.lock == null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) st.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (st.lock !== 'x') return;
+    e.preventDefault();
+    st.dx = Math.min(0, st.base + dx);
+    st.row.style.transform = `translateX(${st.dx}px)`;
+    st.box.classList.toggle('armed', -st.dx > st.box.offsetWidth * 0.5);
+  }, { passive: false });
+  root.addEventListener('touchend', () => {
+    if (!st) return;
+    const { box, row, dx, lock } = st;
+    st = null;
+    if (lock !== 'x') return;
+    box.dataset.swiped = String(Date.now());
+    if (-dx > box.offsetWidth * 0.5) {
+      row.style.transition = 'transform .2s';
+      row.style.transform = 'translateX(-100%)';
+      setTimeout(() => root._swipeDelete(box.dataset.swipe), 180);
+    } else if (-dx > 50) {
+      row.style.transition = 'transform .2s';
+      row.style.transform = 'translateX(-88px)';
+      box.classList.add('open');
+    } else reset(row);
+  });
+  // Evita que el gesto abra la fila, y permite borrar tocando "Eliminar".
+  root.addEventListener('click', (e) => {
+    const box = e.target.closest('.swipe');
+    if (!box) return;
+    if (e.target.closest('.swipe-del')) { e.stopPropagation(); root._swipeDelete(box.dataset.swipe); return; }
+    if (box.dataset.swiped && Date.now() - Number(box.dataset.swiped) < 400) { e.stopPropagation(); e.preventDefault(); return; }
+    if (box.classList.contains('open')) { e.stopPropagation(); e.preventDefault(); reset(box.querySelector('.swipe-row')); }
+  }, true);
+}
+
+export const swipeWrap = (id, inner) =>
+  `<div class="swipe" data-swipe="${esc(id)}"><button class="swipe-del" tabindex="-1">Eliminar</button><div class="swipe-row">${inner}</div></div>`;
+
 // Hoja inferior modal. render(body, close) rellena el contenido.
 export function sheet(title, render, { onClose, onBack } = {}) {
   const wrap = document.createElement('div');

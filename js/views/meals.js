@@ -1,7 +1,7 @@
 // Pantalla Comidas: recetas, mains, sides y productos guardados.
-import { state, saveMeal, deleteMeal, deleteProduct } from '../store.js';
+import { state, saveMeal, deleteMeal, deleteProduct, saveProduct } from '../store.js';
 import { mealMacros, macrosFor } from '../calc.js';
-import { esc, $, $$, sheet, toast, fmt, macroLine } from '../ui.js';
+import { esc, $, $$, sheet, toast, fmt, macroLine, toastAction, enableSwipe, swipeWrap } from '../ui.js';
 import { pickProduct, productForm } from './pickers.js';
 import { TYPE_LABEL } from './add.js';
 import { autoTagsFor } from './prepostview.js';
@@ -17,7 +17,7 @@ export function renderMeals(root) {
     if (tab === 'productos') {
       const ps = [...state.products.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
       content = ps.length
-        ? `<div class="list">${ps.map((p) => `<button class="row" data-pid="${esc(p.id)}"><div class="row-main"><div class="row-title">${esc(p.name)}${p.fav ? ' <span class="star">★</span>' : ''}</div><div class="row-sub">${esc(p.brand || '')}${p.brand ? ' · ' : ''}${fmt(p.per100.kcal)} kcal · P ${fmt(p.per100.p, 1)} · C ${fmt(p.per100.c, 1)} · G ${fmt(p.per100.f, 1)} / 100 g</div></div></button>`).join('')}</div>`
+        ? `<div class="list">${ps.map((p) => swipeWrap('p:' + p.id, `<button class="row" data-pid="${esc(p.id)}"><div class="row-main"><div class="row-title">${esc(p.name)}${p.fav ? ' <span class="star">★</span>' : ''}</div><div class="row-sub">${esc(p.brand || '')}${p.brand ? ' · ' : ''}${fmt(p.per100.kcal)} kcal · P ${fmt(p.per100.p, 1)} · C ${fmt(p.per100.c, 1)} · G ${fmt(p.per100.f, 1)} / 100 g</div></div></button>`)).join('')}</div>`
         : `<p class="muted pad">Los productos que escanees o crees aparecerán aquí.</p>`;
     } else {
       const ms = [...state.meals.values()].filter((m) => m.type === tab).sort((a, b) => a.name.localeCompare(b.name, 'es'));
@@ -30,9 +30,9 @@ export function renderMeals(root) {
         ? `<div class="list">${ms.map((m) => {
             const mm = mealMacros(m, state.products);
             const mac = m.type === 'receta' ? mm.perServing : mm.total;
-            return `<button class="row" data-mid="${esc(m.id)}"><div class="row-main"><div class="row-title">${esc(m.name)}</div>
+            return swipeWrap('m:' + m.id, `<button class="row" data-mid="${esc(m.id)}"><div class="row-main"><div class="row-title">${esc(m.name)}</div>
               <div class="row-sub">${m.type === 'receta' ? `${m.servings} raciones · por ración: ` : `${fmt(mm.grams)} g · `}${macroLine(mac)}</div>
-              ${(() => { const tags = [...(m.tags || []).map((t) => TAGS[t] || t), ...autoTagsFor(m.id).filter((a) => !(m.tags || []).includes(a.startsWith('Antes') ? 'preentreno' : 'postentreno'))]; return tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''; })()}</div></button>`;
+              ${(() => { const tags = [...(m.tags || []).map((t) => TAGS[t] || t), ...autoTagsFor(m.id).filter((a) => !(m.tags || []).includes(a.startsWith('Antes') ? 'preentreno' : 'postentreno'))]; return tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''; })()}</div></button>`);
           }).join('')}</div>`
         : `<p class="muted pad">${empty}</p>`;
     }
@@ -44,6 +44,21 @@ export function renderMeals(root) {
       <button class="btn primary full" id="ml-new">+ ${tab === 'productos' ? 'Nuevo producto' : `Nuevo ${TYPE_LABEL[tab].toLowerCase()}`}</button>
       <div class="spacer"></div>`;
   };
+  enableSwipe(root, (key) => {
+    const [kind, id] = [key.slice(0, 1), key.slice(2)];
+    if (kind === 'm') {
+      const m = state.meals.get(id);
+      if (!m) return;
+      deleteMeal(id);
+      toastAction(`${m.name} eliminada`, 'Deshacer', () => saveMeal(m));
+    } else {
+      const p = state.products.get(id);
+      if (!p) return;
+      deleteProduct(id);
+      const used = [...state.meals.values()].filter((x) => (x.items || []).some((i) => i.productId === id)).length;
+      toastAction(`${p.name} eliminado${used ? ` (se usa en ${used} receta${used === 1 ? '' : 's'})` : ''}`, 'Deshacer', () => saveProduct(p));
+    }
+  });
   root.onclick = (e) => {
     const t = e.target.closest('[data-tab]');
     if (t) { tab = t.dataset.tab; draw(); return; }

@@ -251,3 +251,11 @@ button { font: inherit; color: inherit; }
 .cat-item:first-child { border-top: 0; }
 .cat-top { display: flex; align-items: center; gap: 6px; }
 .cat-actions { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.swipe { position: relative; overflow: hidden; border-top: 1px solid var(--line); }
+.list > .swipe:first-child, .slot .swipe:first-of-type { border-top: 0; }
+.swipe .row, .swipe .entry, .swipe .entry-wrap { border-top: 0 !important; }
+.swipe-row { position: relative; background: var(--card); touch-action: pan-y; will-change: transform; }
+.swipe-del { position: absolute; inset: 0 0 0 auto; width: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: 18px; background: var(--danger); color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+.swipe.armed .swipe-del { background: #a82a1e; }
+.toast.action { display: flex; align-items: center; gap: 14px; }
+.toast-btn { background: none; border: 0; color: var(--accent); font-weight: 700; filter: brightness(1.6); cursor: pointer; padding: 0; }

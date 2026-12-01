@@ -2,7 +2,7 @@
 import { state, setDate, deleteEntry, updateEntry, addEntry, restoreInv, dayOf, saveDay } from '../store.js';
 import { balance, targetsFor, activityCard, activitySheet, freeDayCard, freeDaySheet, weekCard, weekSheet, ideasSheet, maybeCheckin } from './day.js';
 import { sumMacros, todayStr, addDays, scaleMacros, macrosFor } from '../calc.js';
-import { esc, $, ring, bar, fmt, macroLine, sheet, toast } from '../ui.js';
+import { esc, $, ring, bar, fmt, macroLine, sheet, toast, toastAction, enableSwipe, swipeWrap } from '../ui.js';
 import { openAdd, SLOTS, deductItems } from './add.js';
 import { expiringSoon, invItemSheet, invLabel } from './home.js';
 import { entryLabel, UNITS, parseQty, qtyInputText, qtyLabel } from '../units.js';
@@ -96,7 +96,7 @@ export function renderToday(root) {
       return `<section class="card slot">
         <div class="slot-head"><h2>${label}</h2>${list.length ? `<button class="icon-btn info-btn ${info ? 'on' : ''}" data-info="${k}" aria-label="Ver calorías y macros de ${label.toLowerCase()}">i</button>` : ''}</div>
         ${info && list.length ? `<p class="slot-info">${macroLine(s)}</p>` : ''}
-        ${list.map((e) => entryHtml(e)).join('')}
+        ${list.map((e) => swipeWrap(e.id, entryHtml(e))).join('')}
         <div class="slot-actions"><button class="add-line" data-add="${k}">+ Añadir a ${label.toLowerCase()}</button>
         ${canSave ? `<button class="link save-rec" data-saverec="${k}">Guardar como receta</button>` : ''}</div>
       </section>`;
@@ -122,6 +122,16 @@ export function renderToday(root) {
   on('#fd-edit', () => freeDaySheet(state.date));
   on('#fd-normal', () => saveDay(state.date, { dayType: 'normal', aiEstimate: null, freeText: '' }));
   if (isToday) syncAutoBasket();
+  enableSwipe(root, (id) => {
+    const e = state.diary.find((x) => x.id === id);
+    if (!e) return;
+    restoreInv(e.deducted);
+    deleteEntry(e.id);
+    toastAction(`${e.name} eliminado`, 'Deshacer', () => {
+      const deducted = (e.deducted || []).length ? deductItems(e.items || []) : [];
+      updateEntry({ ...e, deducted });
+    });
+  });
   maybeCheckin(state.date);
 }
 
