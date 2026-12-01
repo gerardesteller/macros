@@ -5,7 +5,7 @@ import { lookupBarcode, searchByName } from '../off.js';
 import { searchFoods } from '../foods.js';
 import { startScanner } from '../scanner.js';
 import { macrosFor } from '../calc.js';
-import { UNITS, unitsFor, toBase, qtyLabel } from '../units.js';
+import { UNITS, unitsFor, toBase, qtyLabel, parseQty, qtyInputText } from '../units.js';
 import { esc, $, $$, sheet, toast, fmt, macroLine } from '../ui.js';
 
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -202,12 +202,12 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
   sheet(p.name, (body, close) => {
     const draw = (qty) => {
       const isBase = unit === 'g' || unit === 'ml';
-      const quick = isBase ? [50, 100, 150, 200, 250] : [0.25, 0.5, 1, 1.5, 2, 3];
+      const quick = isBase ? [50, 100, 150, 200, 250] : [1 / 4, 1 / 3, 1 / 2, 2 / 3, 1, 1.5, 2];
       const uList = unitsFor(p);
       body.innerHTML = `
         <div class="seg units">${uList.map((u) => `<button class="seg-btn ${u === unit ? 'on' : ''}" data-unit="${u}">${u === 'racion' && p.servingGrams ? `raciones (${fmt(p.servingGrams)} ${base})` : UNITS[u].many === 'g' || UNITS[u].many === 'ml' ? UNITS[u].one : UNITS[u].many}</button>`).join('')}</div>
         <div class="amount">
-          <input class="input big" id="am-q" inputmode="decimal" value="${esc(String(qty).replace('.', ','))}" aria-label="Cantidad">
+          <input class="input big" id="am-q" inputmode="text" value="${esc(qtyInputText(qty))}" aria-label="Cantidad">
         </div>
         <div class="chips">${quick.map((q) => `<button class="chip" data-q="${q}">${esc(qtyLabel(q, unit))}</button>`).join('')}</div>
         <p class="muted center small" id="am-eq"></p>
@@ -238,7 +238,7 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
         </div>
         <button class="btn primary full" id="am-ok">${esc(confirmLabel)}</button>`;
       const inp = $('#am-q', body);
-      const read = () => Number(inp.value.replace(',', '.')) || 0;
+      const read = () => parseQty(inp.value);
       const prev = () => {
         const g = toBase(p, read(), unit);
         const isB = unit === 'g' || unit === 'ml';
@@ -252,7 +252,7 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
           const was = ex.stash;
           ex.stash = $('#am-stash', body).checked;
           if (ex.stash && !was && !ex.stashQty && p.packageQty) {
-            const eaten = toBase(p, Number($('#am-q', body).value.replace(',', '.')) || 0, unit);
+            const eaten = toBase(p, parseQty($('#am-q', body).value), unit);
             ex.stashQty = String(Math.max(0, Math.round(p.packageQty - eaten)));
           }
         }
@@ -262,7 +262,7 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
       };
       inp.addEventListener('input', prev);
       prev();
-      $$('[data-q]', body).forEach((b) => (b.onclick = () => { inp.value = String(b.dataset.q).replace('.', ','); prev(); }));
+      $$('[data-q]', body).forEach((b) => (b.onclick = () => { inp.value = qtyInputText(Number(b.dataset.q)); prev(); }));
       $$('[data-unit]', body).forEach((b) => (b.onclick = () => { sync(); unit = b.dataset.unit; draw(defQty(unit)); }));
       const pi = $('#am-portions', body);
       if (pi) pi.addEventListener('change', () => {

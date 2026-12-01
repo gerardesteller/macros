@@ -54,13 +54,43 @@ export function toBase(product, qty, unit) {
   return q * u.ml * density(product);
 }
 
-const frac = { 0.25: '¼', 0.5: '½', 0.75: '¾', 1.5: '1½', 2.5: '2½' };
+// Fracciones habituales para mostrar cantidades.
+const FRACS = [[1 / 4, '¼'], [1 / 3, '⅓'], [1 / 2, '½'], [2 / 3, '⅔'], [3 / 4, '¾']];
+function fracText(q) {
+  const whole = Math.floor(q + 1e-9);
+  const rest = q - whole;
+  if (rest < 0.01) return String(whole);
+  const f = FRACS.find(([v]) => Math.abs(rest - v) < 0.01);
+  if (!f) return String(Math.round(q * 100) / 100).replace('.', ',');
+  return `${whole || ''}${f[1]}`;
+}
+
+// Lee cantidades escritas como 0,5 · 1/3 · 1 1/2 · ½ · 1⅓
+export function parseQty(str) {
+  let t = String(str ?? '').trim().replace(',', '.');
+  for (const [v, ch] of FRACS) t = t.replace(ch, ` ${v}`);
+  const parts = t.split(/\s+/).filter(Boolean);
+  let total = 0;
+  for (const part of parts) {
+    const m = part.match(/^(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/);
+    const n = m ? Number(m[1]) / Number(m[2]) : Number(part);
+    if (!Number.isFinite(n)) return 0;
+    total += n;
+  }
+  return total;
+}
+
+// Texto para poner en el campo de cantidad (1/3 en vez de 0,3333…)
+export function qtyInputText(q) {
+  const t = fracText(Number(q) || 0);
+  return t.replace('⅓', ' 1/3').replace('⅔', ' 2/3').replace('¼', ' 1/4').replace('½', ' 1/2').replace('¾', ' 3/4').trim();
+}
 
 export function qtyLabel(qty, unit) {
   const u = UNITS[unit] || UNITS.g;
   const q = Number(qty) || 0;
   if (unit === 'g' || unit === 'ml') return `${Math.round(q * 10) / 10} ${u.one}`;
-  const shown = frac[q] || String(Math.round(q * 100) / 100).replace('.', ',');
+  const shown = fracText(q);
   return `${shown} ${q > 0 && q <= 1 ? u.one : u.many}`;
 }
 

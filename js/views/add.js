@@ -1,6 +1,7 @@
 // Añadir comida al diario: productos, mains, sides, recetas y platos combinados.
 import { state, addEntry, uuid, deductInv, invFor, saveInv, saveProduct } from '../store.js';
 import { expiryFor } from '../rules.js';
+import { parseQty, qtyInputText, qtyLabel } from '../units.js';
 import { todayStr, addDays } from '../calc.js';
 import { macrosFor, mealMacros, scaleMacros } from '../calc.js';
 import { esc, $, $$, sheet, toast, fmt, macroLine } from '../ui.js';
@@ -93,21 +94,21 @@ function askFactor(meal, onDone) {
   const mm = mealMacros(meal, state.products);
   const base = isRec ? mm.perServing : mm.total;
   sheet(meal.name, (body, close) => {
-    const opts = isRec ? [0.5, 1, 1.5, 2] : [0.5, 0.75, 1, 1.25, 1.5, 2];
+    const opts = isRec ? [1 / 3, 1 / 2, 2 / 3, 1, 1.5, 2] : [1 / 3, 1 / 2, 2 / 3, 0.75, 1, 1.25, 1.5, 2];
     body.innerHTML = `
       <p class="muted">${isRec ? `Receta de ${meal.servings || 1} raciones. ¿Cuántas comes?` : `Porción guardada: ${fmt(mm.grams)} g. Ajusta si comes más o menos.`}</p>
-      <div class="amount"><input class="input big" id="mf-x" inputmode="decimal" value="1"><span class="unit">${isRec ? 'raciones' : '×'}</span></div>
-      <div class="chips">${opts.map((o) => `<button class="chip" data-x="${o}">${fmt(o, 2)}</button>`).join('')}</div>
+      <div class="amount"><input class="input big" id="mf-x" inputmode="text" value="1"><span class="unit">${isRec ? 'raciones' : '×'}</span></div>
+      <div class="chips">${opts.map((o) => `<button class="chip" data-x="${o}">${esc(qtyLabel(o, 'racion').replace(/ raci(ón|ones)$/, ''))}</button>`).join('')}</div>
       <p class="macro-preview" id="mf-prev"></p>
       ${hasInventory(meal.items || []) ? '<label class="switch inv-box"><input type="checkbox" id="mf-deduct" checked> Descontar ingredientes de casa</label>' : ''}
       <button class="btn primary full" id="mf-ok">Añadir</button>`;
     const inp = $('#mf-x', body);
-    const prev = () => { $('#mf-prev', body).textContent = macroLine(scaleMacros(base, Number(inp.value.replace(',', '.')) || 0)); };
+    const prev = () => { $('#mf-prev', body).textContent = macroLine(scaleMacros(base, parseQty(inp.value))); };
     inp.addEventListener('input', prev);
     prev();
-    $$('[data-x]', body).forEach((b) => (b.onclick = () => { inp.value = b.dataset.x; prev(); }));
+    $$('[data-x]', body).forEach((b) => (b.onclick = () => { inp.value = qtyInputText(Number(b.dataset.x)); prev(); }));
     $('#mf-ok', body).onclick = () => {
-      const x = Number(inp.value.replace(',', '.'));
+      const x = parseQty(inp.value);
       if (!(x > 0)) { toast('Indica la cantidad'); return; }
       const d = $('#mf-deduct', body);
       close();

@@ -5,7 +5,7 @@ import { sumMacros, todayStr, addDays, scaleMacros } from '../calc.js';
 import { esc, $, ring, bar, fmt, macroLine, sheet, toast } from '../ui.js';
 import { openAdd, SLOTS, deductItems } from './add.js';
 import { expiringSoon, invItemSheet, invLabel } from './home.js';
-import { entryLabel, UNITS } from '../units.js';
+import { entryLabel, UNITS, parseQty, qtyInputText, qtyLabel } from '../units.js';
 import { saveAsRecipeSheet, editEntryIngredients } from './entrytools.js';
 
 function dateLabel(d) {
@@ -53,7 +53,7 @@ export function renderToday(root) {
         <div class="slot-head"><h2>${label}</h2><span class="muted small">${list.length ? `${fmt(s.kcal)} kcal · P ${fmt(s.p)}` : ''}</span></div>
         ${list.map((e) => `<button class="entry" data-eid="${esc(e.id)}">
             <div class="row-main"><div class="row-title">${esc(e.name)}</div>
-            ${e.groupName ? `<div class="row-sub group">${esc(e.groupName)}</div>` : ''}<div class="row-sub">${entryLabel(e) || (e.unit === 'ración' ? `${fmt(e.amount, 2)} ración${e.amount === 1 ? '' : 'es'}` : `×${fmt(e.amount, 2)}`)} · ${macroLine(e.macros)}</div></div>
+            ${e.groupName ? `<div class="row-sub group">${esc(e.groupName)}</div>` : ''}<div class="row-sub">${entryLabel(e) || (e.unit === 'ración' ? qtyLabel(e.amount, 'racion') : `×${fmt(e.amount, 2)}`)} · ${macroLine(e.macros)}</div></div>
           </button>`).join('')}
         <div class="slot-actions"><button class="add-line" data-add="${k}">+ Añadir a ${label.toLowerCase()}</button>
         ${list.some((e) => (e.items || []).length) ? `<button class="link save-rec" data-saverec="${k}">Guardar como receta</button>` : ''}</div>
@@ -91,7 +91,7 @@ function editEntry(e) {
   if (!e) return;
   sheet(e.name, (body, close) => {
     body.innerHTML = `
-      <div class="amount"><input class="input big" id="ee-a" inputmode="decimal" value="${esc(e.amount)}"><span class="unit">${UNITS[e.unit] ? UNITS[e.unit].many : e.unit === 'ración' ? 'raciones' : '×'}</span></div>
+      <div class="amount"><input class="input big" id="ee-a" inputmode="text" value="${esc(e.unit === 'g' || e.unit === 'ml' ? e.amount : qtyInputText(e.amount))}"><span class="unit">${UNITS[e.unit] ? UNITS[e.unit].many : e.unit === 'ración' ? 'raciones' : '×'}</span></div>
       <p class="macro-preview" id="ee-prev">${macroLine(e.macros)}</p>
       <label class="field"><span>Comida del día</span><select class="input" id="ee-slot">${Object.entries(SLOTS).map(([k, v]) => `<option value="${k}" ${k === e.slot ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <button class="btn primary full" id="ee-save">Guardar</button>
@@ -101,7 +101,7 @@ function editEntry(e) {
       ${(e.deducted || []).length ? '<p class="muted small center">Al eliminarla, lo descontado vuelve a casa.</p>' : ''}`;
     const inp = $('#ee-a', body);
     const calc = () => {
-      const a = Number(inp.value.replace(',', '.')) || 0;
+      const a = parseQty(inp.value);
       const factor = e.amount ? a / e.amount : 0;
       return { a, macros: scaleMacros(e.macros, factor), items: (e.items || []).map((it) => ({ ...it, grams: Math.round(it.grams * factor) })) };
     };
