@@ -1,7 +1,7 @@
 // Estado de la app sincronizado con Firestore (users/{uid}/...).
 // Firestore guarda una copia local, así que todo funciona sin conexión.
 import { db, collection, doc, setDoc, deleteDoc, onSnapshot, query, where } from './fb.js';
-import { todayStr } from './calc.js';
+import { todayStr, addDays } from './calc.js';
 import { weekDates } from './activity.js';
 
 export const state = {
@@ -11,6 +11,8 @@ export const state = {
   products: new Map(),
   meals: new Map(),
   inventory: new Map(),
+  history: [],       // entradas de los últimos 28 días (tendencias)
+  basket: new Map(), // la Cesta
   date: todayStr(),
   diary: [],        // entradas del día seleccionado
   weekDiary: [],    // entradas de la semana del día seleccionado
@@ -56,6 +58,13 @@ export function start(uid) {
     onSnapshot(userCol('products'), (s) => { state.products = mapFromSnap(s); emit(); }),
     onSnapshot(userCol('meals'), (s) => { state.meals = mapFromSnap(s); emit(); }),
     onSnapshot(userCol('inventory'), (s) => { state.inventory = mapFromSnap(s); emit(); }),
+    onSnapshot(userCol('basket'), (s) => { state.basket = mapFromSnap(s); emit(); }),
+    onSnapshot(query(userCol('diary'), where('date', '>=', addDays(todayStr(), -28))), (s) => {
+      const list = [];
+      s.forEach((d) => list.push({ id: d.id, ...d.data() }));
+      state.history = list;
+      emit();
+    }),
   );
   setDate(state.date);
 }
@@ -66,7 +75,7 @@ export function stop() {
   if (diaryUnsub) diaryUnsub();
   if (daysUnsub) daysUnsub();
   diaryUnsub = null; daysUnsub = null; weekKey = null;
-  Object.assign(state, { uid: null, profile: null, profileLoaded: false, products: new Map(), meals: new Map(), inventory: new Map(), diary: [], weekDiary: [], days: new Map() });
+  Object.assign(state, { uid: null, profile: null, profileLoaded: false, products: new Map(), meals: new Map(), inventory: new Map(), basket: new Map(), history: [], diary: [], weekDiary: [], days: new Map() });
 }
 
 export function setDate(date) {
@@ -232,4 +241,22 @@ export function restoreInv(taken = []) {
     if (cur) saveInv({ ...cur, qty: Math.round((cur.qty + t.grams) * 10) / 10 });
     else if (t.snapshot) saveInv({ ...t.snapshot, qty: Math.round(t.grams * 10) / 10 });
   }
+}
+
+// ---------- Cesta ----------
+// item: { id, productId?, name, qty (g/ml, opcional), units?, note?, source: 'auto'|'manual', done }
+export function saveBasket(item) {
+  const isNew = !item.id || !state.basket.has(item.id);
+  const id = item.id || uuid();
+  const data = stamp({ ...item, id }, isNew);
+  state.basket.set(id, data);
+  write(setDoc(userDoc('basket', id), data, { merge: true }));
+  emit();
+  return data;
+}
+
+export function deleteBasket(id) {
+  state.basket.delete(id);
+  write(deleteDoc(userDoc('basket', id)));
+  emit();
 }

@@ -3,6 +3,7 @@ import { state, saveInv, deleteInv, saveProduct } from '../store.js';
 import { ZONES, categoryOf, canFreeze, expiryFor, daysLeft, daysFromNow } from '../rules.js';
 import { esc, $, sheet, toast, fmt } from '../ui.js';
 import { pickProduct, scanProduct } from './pickers.js';
+import { forecastCard, shopSettingsSheet, basketHtml, bindBasket, syncAutoBasket, daysLeftMap } from './shopping.js';
 
 let zone = 'nevera';
 
@@ -52,28 +53,46 @@ const urgency = (it) => {
 export function renderHome(root) {
   const items = [...state.inventory.values()].filter((i) => i.qty > 0);
   const counts = Object.fromEntries(Object.keys(ZONES).map((z) => [z, items.filter((i) => i.zone === z).length]));
-  const list = items.filter((i) => i.zone === zone).sort((a, b) => (a.expiresAt || Infinity) - (b.expiresAt || Infinity));
-  const soon = expiringSoon(2);
-  root.innerHTML = `
-    <header class="topbar"><h1>Casa</h1></header>
-    <div class="seg">${Object.entries(ZONES).map(([k, v]) => `<button class="seg-btn ${k === zone ? 'on' : ''}" data-zone="${k}">${v}${counts[k] ? ` (${counts[k]})` : ''}</button>`).join('')}</div>
-    ${soon.length && zone !== 'congelador' ? `<p class="note">${soon.length === 1 ? '1 producto caduca' : `${soon.length} productos caducan`} en 2 días o menos. Tócalo para gastarlo o congelarlo.</p>` : ''}
-    <section class="card">
-      ${list.length ? `<div class="list">${list.map((it) => `<button class="row" data-inv="${esc(it.id)}">
-          <div class="row-main"><div class="row-title">${esc(it.name)}</div><div class="row-sub">${invLabel(it)}</div></div>
-          ${urgency(it) ? `<span class="dot ${urgency(it)}"></span>` : ''}</button>`).join('')}</div>`
-        : `<p class="muted pad">${zone === 'congelador' ? 'Nada en el congelador.' : `La ${ZONES[zone].toLowerCase()} está vacía.`} Añade la compra con los botones de abajo.</p>`}
-    </section>
-    <div class="quick">
-      <button class="btn" id="hm-scan">Escanear compra</button>
-      <button class="btn" id="hm-add">Buscar y añadir</button>
-    </div>
-    <div class="spacer"></div>`;
+  const pending = [...state.basket.values()].filter((b) => !b.done).length;
+  const segs = [...Object.entries(ZONES), ['cesta', 'Cesta']];
+  syncAutoBasket();
+  if (zone === 'cesta') {
+    root.innerHTML = `
+      <header class="topbar"><h1>Casa</h1></header>
+      <div class="seg">${segs.map(([k, v]) => `<button class="seg-btn ${k === zone ? 'on' : ''}" data-zone="${k}">${v}${k === 'cesta' ? (pending ? ` (${pending})` : '') : counts[k] ? ` (${counts[k]})` : ''}</button>`).join('')}</div>
+      ${basketHtml()}
+      <div class="spacer"></div>`;
+  } else {
+    const dl = daysLeftMap();
+    const list = items.filter((i) => i.zone === zone).sort((a, b) => (a.expiresAt || Infinity) - (b.expiresAt || Infinity));
+    const soon = expiringSoon(2);
+    root.innerHTML = `
+      <header class="topbar"><h1>Casa</h1></header>
+      <div class="seg">${segs.map(([k, v]) => `<button class="seg-btn ${k === zone ? 'on' : ''}" data-zone="${k}">${v}${k === 'cesta' ? (pending ? ` (${pending})` : '') : counts[k] ? ` (${counts[k]})` : ''}</button>`).join('')}</div>
+      ${forecastCard()}
+      ${soon.length && zone !== 'congelador' ? `<p class="note">${soon.length === 1 ? '1 producto caduca' : `${soon.length} productos caducan`} en 2 días o menos. Tócalo para gastarlo o congelarlo.</p>` : ''}
+      <section class="card">
+        ${list.length ? `<div class="list">${list.map((it) => `<button class="row" data-inv="${esc(it.id)}">
+            <div class="row-main"><div class="row-title">${esc(it.name)}</div><div class="row-sub">${invLabel(it)}${dl.has(it.productId) && it.zone !== 'congelador' ? ` · te dura ≈ ${dl.get(it.productId)} día${dl.get(it.productId) === 1 ? '' : 's'}` : ''}</div></div>
+            ${urgency(it) ? `<span class="dot ${urgency(it)}"></span>` : ''}</button>`).join('')}</div>`
+          : `<p class="muted pad">${zone === 'congelador' ? 'Nada en el congelador.' : `La ${ZONES[zone].toLowerCase()} está vacía.`} Añade la compra con los botones de abajo.</p>`}
+      </section>
+      <div class="quick">
+        <button class="btn" id="hm-scan">Escanear compra</button>
+        <button class="btn" id="hm-add">Buscar y añadir</button>
+      </div>
+      <div class="spacer"></div>`;
+  }
+  if (!root.dataset.basketBound) {
+    root.dataset.basketBound = '1';
+    bindBasket(root, { onBought: (p) => addToHome(p) });
+  }
   root.onclick = (e) => {
     const z = e.target.closest('[data-zone]');
     if (z) { zone = z.dataset.zone; renderHome(root); return; }
     const r = e.target.closest('[data-inv]');
     if (r) { invItemSheet(state.inventory.get(r.dataset.inv)); return; }
+    if (e.target.closest('#fc-setup')) { shopSettingsSheet(); return; }
     if (e.target.closest('#hm-scan')) { scanLoop(); return; }
     if (e.target.closest('#hm-add')) pickProduct((p) => addToHome(p), 'Añadir a casa');
   };

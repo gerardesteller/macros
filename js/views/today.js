@@ -7,6 +7,7 @@ import { openAdd, SLOTS, deductItems } from './add.js';
 import { expiringSoon, invItemSheet, invLabel } from './home.js';
 import { entryLabel, UNITS, parseQty, qtyInputText, qtyLabel } from '../units.js';
 import { saveAsRecipeSheet, editEntryIngredients } from './entrytools.js';
+import { forecastAll, shortages, shortDate, syncAutoBasket } from './shopping.js';
 
 function dateLabel(d) {
   const t = todayStr();
@@ -75,16 +76,22 @@ export function renderToday(root) {
   on('#td-free', () => freeDaySheet(state.date));
   on('#fd-edit', () => freeDaySheet(state.date));
   on('#fd-normal', () => saveDay(state.date, { dayType: 'normal', aiEstimate: null, freeText: '' }));
+  if (isToday) syncAutoBasket();
   maybeCheckin(state.date);
 }
 
 function alertsCard() {
   const soon = expiringSoon(1);
-  if (!soon.length) return '';
-  return `<section class="card alerts"><h2>Caduca pronto</h2>
+  const fa = forecastAll();
+  const short = shortages(fa);
+  if (!soon.length && !short.length) return '';
+  return `${soon.length ? `<section class="card alerts"><h2>Caduca pronto</h2>
     ${soon.map((it) => `<button class="row" data-inv="${esc(it.id)}"><div class="row-main"><div class="row-title">${esc(it.name)}</div>
       <div class="row-sub">${invLabel(it)}</div></div><span class="badge warn">Ver</span></button>`).join('')}
-  </section>`;
+  </section>` : ''}
+  ${short.length ? `<a class="card alerts shop-alert" href="#/casa"><h2>No te llega hasta la compra del ${esc(shortDate(fa.until))}</h2>
+    <p class="small">${short.map((x) => `${esc(x.p.name)} (${x.runOut ? `se acaba el ${esc(shortDate(x.runOut))}` : 'se acaba antes'}${x.frozenCovers ? ', tienes congelado' : ''})`).join(' · ')}</p>
+    <p class="muted small">Lo he añadido a la Cesta. Toca para verlo.</p></a>` : ''}`;
 }
 
 function editEntry(e) {

@@ -1,6 +1,7 @@
 // Perfil: datos personales, meta y objetivos (automáticos o manuales).
 import { state, saveProfile, dayOf } from '../store.js';
 import { dayTargets } from '../activity.js';
+import { shopSettingsSheet } from './shopping.js';
 import { todayStr } from '../calc.js';
 import { GOALS, ACTIVITY, EXPERIENCE, autoTargets, bmr, tdee, bmi, expectedRate } from '../calc.js';
 import { auth, login } from '../fb.js';
@@ -78,6 +79,11 @@ export function renderProfile(root, { onboarding = false } = {}) {
         <label class="field"><span>Si a partir de esta hora no has apuntado nada, te pregunto qué tal el día</span>
           <input class="input" data-k="checkinHour" inputmode="numeric" value="${esc(p.checkinHour)}"></label>
       </section>
+      <h3 class="sec pad-x">Compra</h3>
+      <section class="card">
+        <p class="small">${p.nextShop ? `Próxima compra: <b>${esc(p.nextShop.split('-').reverse().join('/'))}</b>, cada ${fmt(p.shopEvery || 7)} días.` : 'Aún no me has dicho cuándo haces la compra.'}</p>
+        <button class="btn full" id="pr-shop">${p.nextShop ? 'Cambiar' : 'Configurar la compra'}</button>
+      </section>
       <h3 class="sec pad-x">Pasos automáticos (app Atajos)</h3>
       <section class="card">
         <ol class="steps-help">
@@ -147,6 +153,7 @@ export function renderProfile(root, { onboarding = false } = {}) {
       if (onboarding) location.hash = '#/hoy';
       return;
     }
+    if (e.target.closest('#pr-shop')) { shopSettingsSheet(() => { Object.assign(p, { nextShop: state.profile.nextShop, shopEvery: state.profile.shopEvery }); draw(); }); return; }
     if (e.target.closest('#pr-out')) login.logout();
   };
   draw();
