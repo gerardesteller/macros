@@ -234,3 +234,20 @@ button { font: inherit; color: inherit; }
 .notes { white-space: pre-wrap; font: inherit; font-size: 13px; color: var(--muted); margin: 6px 0; }
 .back-btn { font-size: 28px; margin-left: -8px; color: var(--accent); }
 .sheet-head h2 { flex: 1; }
+.slot-head { align-items: center; }
+.info-btn { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--muted); font-size: 14px; font-weight: 700; font-style: italic; font-family: Georgia, serif; display: grid; place-items: center; padding: 0; }
+.info-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.slot-info { margin: 2px 0 6px; font-size: 14px; font-weight: 600; background: var(--bg); border-radius: 10px; padding: 6px 10px; }
+.entry-wrap { border-top: 1px solid var(--line); }
+.slot .entry-wrap:first-of-type { border-top: 0; }
+.meal-entry { border-top: 0; padding: 0; cursor: default; }
+.entry-main { flex: 1; display: flex; text-align: left; background: none; border: 0; padding: 10px 2px; cursor: pointer; min-width: 0; }
+.fold-btn { font-size: 22px; transition: transform .2s; }
+.fold-btn.on { transform: rotate(180deg); color: var(--accent); }
+.fold { background: var(--bg); border-radius: 10px; padding: 6px 10px; margin: 0 0 10px; }
+.fold-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; }
+.fold-total { margin: 6px 0 0; font-size: 13px; font-weight: 600; border-top: 1px solid var(--line); padding-top: 6px; }
+.cat-item { border-top: 1px solid var(--line); padding: 8px 0; }
+.cat-item:first-child { border-top: 0; }
+.cat-top { display: flex; align-items: center; gap: 6px; }
+.cat-actions { display: flex; align-items: center; gap: 10px; margin-top: 6px; }

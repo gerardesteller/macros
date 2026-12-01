@@ -1,5 +1,5 @@
 // Guardar lo comido como receta y editar los ingredientes de una comida ya apuntada.
-import { state, saveMeal, updateEntry, restoreInv } from '../store.js';
+import { state, saveMeal, updateEntry, restoreInv, addEntry, deleteEntry } from '../store.js';
 import { macrosFor, sumMacros } from '../calc.js';
 import { esc, $, $$, sheet, toast, macroLine } from '../ui.js';
 import { pickProduct } from './pickers.js';
@@ -40,7 +40,7 @@ const readGrams = (body, items) =>
   $$('[data-g]', body).forEach((inp) => { items[Number(inp.dataset.g)].grams = Number(inp.value.replace(',', '.')) || 0; });
 
 // Guarda las entradas de una comida del día como receta, main o side nuevo.
-export function saveAsRecipeSheet(entries, defaultName = '') {
+export function saveAsRecipeSheet(entries, defaultName = '', { replace = false } = {}) {
   const items = merge(entries.flatMap((e) => e.items || []));
   if (!items.length) { toast('Estas comidas no tienen ingredientes que guardar'); return; }
   const checks = items.map(() => true);
@@ -75,16 +75,34 @@ export function saveAsRecipeSheet(entries, defaultName = '') {
         if (!name) { toast('Ponle un nombre'); return; }
         const chosen = items.filter((_, i) => checks[i] && items[i].grams > 0);
         if (!chosen.length) { toast('Elige al menos un ingrediente'); return; }
-        saveMeal({
+        const meal = saveMeal({
           type, name, servings: type === 'receta' ? servings : 1, tags: [],
           items: chosen.map((it) => ({ productId: it.productId, name: prodName(it.productId), grams: it.grams })),
         });
+        if (replace) replaceWithMeal(entries, meal, chosen);
         close();
-        toast(`${TYPE_LABEL[type]} "${name}" guardado`);
+        toast(`${TYPE_LABEL[type]} "${name}" ${type === 'receta' ? 'guardada' : 'guardado'}`);
       }
     });
     draw(defaultName);
   });
+}
+
+// Sustituye en el diario las comidas usadas para crear la receta por una sola entrada de la receta.
+// Lo ya descontado de casa se conserva (no se vuelve a descontar).
+function replaceWithMeal(entries, meal, chosen) {
+  const ids = new Set(chosen.map((c) => c.productId));
+  const used = entries.filter((e) => (e.items || []).length && e.items.every((it) => ids.has(it.productId)));
+  if (!used.length) return;
+  const first = used.reduce((a, e) => ((e.createdAt || 0) < (a.createdAt || 0) ? e : a), used[0]);
+  const servings = meal.type === 'receta' ? meal.servings || 1 : 1;
+  addEntry({
+    date: first.date, slot: first.slot, kind: 'meal', refId: meal.id, name: meal.name, mealType: meal.type,
+    amount: servings, unit: meal.type === 'receta' ? 'ración' : '×',
+    macros: itemsMacros(chosen), items: chosen.map((c) => ({ productId: c.productId, grams: c.grams })),
+    deducted: used.flatMap((e) => e.deducted || []),
+  });
+  for (const e of used) deleteEntry(e.id);
 }
 
 // Cambia los ingredientes de una comida ya apuntada, sin tocar la receta guardada.

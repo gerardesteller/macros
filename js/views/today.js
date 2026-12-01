@@ -1,7 +1,7 @@
 // Pantalla Hoy: progreso del día y comidas registradas.
 import { state, setDate, deleteEntry, updateEntry, addEntry, restoreInv, dayOf, saveDay } from '../store.js';
 import { balance, targetsFor, activityCard, activitySheet, freeDayCard, freeDaySheet, weekCard, weekSheet, ideasSheet, maybeCheckin } from './day.js';
-import { sumMacros, todayStr, addDays, scaleMacros } from '../calc.js';
+import { sumMacros, todayStr, addDays, scaleMacros, macrosFor } from '../calc.js';
 import { esc, $, ring, bar, fmt, macroLine, sheet, toast } from '../ui.js';
 import { openAdd, SLOTS, deductItems } from './add.js';
 import { expiringSoon, invItemSheet, invLabel } from './home.js';
@@ -19,6 +19,39 @@ function dateLabel(d) {
   if (d === addDays(t, 1)) return 'Mañana';
   const [y, m, day] = d.split('-').map(Number);
   return new Date(y, m - 1, day).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' });
+}
+
+// Qué tarjetas tienen abiertos los macros (ⓘ) y qué recetas tienen desplegados los ingredientes.
+const openInfo = new Set();
+const openFold = new Set();
+
+function amountText(e) {
+  return entryLabel(e) || (e.unit === 'ración' ? qtyLabel(e.amount, 'racion') : `×${fmt(e.amount, 2)}`);
+}
+
+function entryHtml(e) {
+  const isMeal = e.kind === 'meal' && (e.items || []).length > 0;
+  if (!isMeal) {
+    return `<button class="entry" data-eid="${esc(e.id)}">
+      <div class="row-main"><div class="row-title">${esc(e.name)}</div>
+      ${e.groupName ? `<div class="row-sub group">${esc(e.groupName)}</div>` : ''}<div class="row-sub">${amountText(e)} · ${macroLine(e.macros)}</div></div>
+    </button>`;
+  }
+  const open = openFold.has(e.id);
+  return `<div class="entry-wrap">
+    <div class="entry meal-entry">
+      <button class="entry-main" data-eid="${esc(e.id)}"><div class="row-main"><div class="row-title">${esc(e.name)}</div>
+        ${e.groupName ? `<div class="row-sub group">${esc(e.groupName)}</div>` : ''}<div class="row-sub">${amountText(e)}</div></div></button>
+      <button class="icon-btn fold-btn ${open ? 'on' : ''}" data-fold="${esc(e.id)}" aria-expanded="${open}" aria-label="${open ? 'Ocultar' : 'Ver'} ingredientes">⌄</button>
+    </div>
+    ${open ? `<div class="fold">
+      ${(e.items || []).map((it) => {
+        const p = state.products.get(it.productId);
+        return `<div class="fold-row"><span>${esc(p ? p.name : 'Producto eliminado')}</span><span class="muted">${fmt(it.grams)} ${p?.liquid ? 'ml' : 'g'}${p ? ` · ${fmt(macrosFor(p.per100, it.grams).kcal)} kcal` : ''}</span></div>`;
+      }).join('')}
+      <p class="fold-total">${macroLine(e.macros)}</p>
+    </div>` : ''}
+  </div>`;
 }
 
 export function renderToday(root) {
@@ -57,14 +90,15 @@ export function renderToday(root) {
     ${state.date <= todayStr() && !libre ? '<button class="link small-link" id="td-free">Marcar como día libre</button>' : ''}
     ${bySlot.map(({ k, label, list }) => {
       const s = sumMacros(list.map((e) => e.macros));
+      const info = openInfo.has(k);
+      // "Guardar como receta" solo si hay ingredientes sueltos o varias comidas (no si ya es una receta sola).
+      const canSave = list.some((e) => (e.items || []).length) && !(list.length === 1 && list[0].kind === 'meal');
       return `<section class="card slot">
-        <div class="slot-head"><h2>${label}</h2><span class="muted small">${list.length ? `${fmt(s.kcal)} kcal · P ${fmt(s.p)}` : ''}</span></div>
-        ${list.map((e) => `<button class="entry" data-eid="${esc(e.id)}">
-            <div class="row-main"><div class="row-title">${esc(e.name)}</div>
-            ${e.groupName ? `<div class="row-sub group">${esc(e.groupName)}</div>` : ''}<div class="row-sub">${entryLabel(e) || (e.unit === 'ración' ? qtyLabel(e.amount, 'racion') : `×${fmt(e.amount, 2)}`)} · ${macroLine(e.macros)}</div></div>
-          </button>`).join('')}
+        <div class="slot-head"><h2>${label}</h2>${list.length ? `<button class="icon-btn info-btn ${info ? 'on' : ''}" data-info="${k}" aria-label="Ver calorías y macros de ${label.toLowerCase()}">i</button>` : ''}</div>
+        ${info && list.length ? `<p class="slot-info">${macroLine(s)}</p>` : ''}
+        ${list.map((e) => entryHtml(e)).join('')}
         <div class="slot-actions"><button class="add-line" data-add="${k}">+ Añadir a ${label.toLowerCase()}</button>
-        ${list.some((e) => (e.items || []).length) ? `<button class="link save-rec" data-saverec="${k}">Guardar como receta</button>` : ''}</div>
+        ${canSave ? `<button class="link save-rec" data-saverec="${k}">Guardar como receta</button>` : ''}</div>
       </section>`;
     }).join('')}
     ${weekCard(wb)}
@@ -73,7 +107,9 @@ export function renderToday(root) {
   $('#td-prev', root).onclick = () => setDate(addDays(state.date, -1));
   $('#td-next', root).onclick = () => setDate(addDays(state.date, 1));
   root.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => openAdd(b.dataset.add)));
-  root.querySelectorAll('[data-saverec]').forEach((b) => (b.onclick = () => saveAsRecipeSheet(state.diary.filter((e) => e.slot === b.dataset.saverec))));
+  root.querySelectorAll('[data-saverec]').forEach((b) => (b.onclick = () => saveAsRecipeSheet(state.diary.filter((e) => e.slot === b.dataset.saverec), '', { replace: true })));
+  root.querySelectorAll('[data-info]').forEach((b) => (b.onclick = () => { const k = b.dataset.info; openInfo.has(k) ? openInfo.delete(k) : openInfo.add(k); renderToday(root); }));
+  root.querySelectorAll('[data-fold]').forEach((b) => (b.onclick = () => { const id = b.dataset.fold; openFold.has(id) ? openFold.delete(id) : openFold.add(id); renderToday(root); }));
   root.querySelectorAll('[data-inv]').forEach((b) => (b.onclick = () => invItemSheet(state.inventory.get(b.dataset.inv))));
   root.querySelectorAll('[data-eid]').forEach((b) => (b.onclick = () => editEntry(state.diary.find((e) => e.id === b.dataset.eid))));
   const on = (id, fn) => { const el = $(id, root); if (el) el.onclick = fn; };

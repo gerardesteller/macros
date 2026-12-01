@@ -1,5 +1,5 @@
 // Recetas: catálogo inicial y "Descubrir" con Spoonacular según lo que tienes en casa.
-import { state, saveProduct, saveMeal, saveProfile } from '../store.js';
+import { state, saveProduct, saveMeal, saveProfile, deleteMeal } from '../store.js';
 import { FOODS } from '../foods.js';
 import { CATALOG } from '../catalog.js';
 import { esc, $, sheet, toast, fmt, macroLine } from '../ui.js';
@@ -14,16 +14,57 @@ function genericProduct(name) {
   return saveProduct({ ...rest, genericId: id, source: 'generic' });
 }
 
-export function importCatalog() {
-  const names = new Set([...state.meals.values()].map((m) => m.name.toLowerCase()));
-  let n = 0;
-  for (const [name, type, servings, tags, ings] of CATALOG) {
-    if (names.has(name.toLowerCase())) continue;
-    const items = ings.map(([food, grams]) => { const p = genericProduct(food); return p ? { productId: p.id, name: p.name, grams } : null; }).filter(Boolean);
-    saveMeal({ type, name, servings, tags, items, source: 'catalogo' });
-    n++;
-  }
-  toast(n ? `${n} recetas añadidas` : 'Ya tenías todas las recetas de ejemplo');
+function addFromCatalog([name, type, servings, tags, ings]) {
+  const items = ings.map(([food, grams]) => { const p = genericProduct(food); return p ? { productId: p.id, name: p.name, grams } : null; }).filter(Boolean);
+  return saveMeal({ type, name, servings, tags, items, source: 'catalogo' });
+}
+
+const TYPE_TXT = { receta: 'Receta', main: 'Main', side: 'Side' };
+
+// Ventana aparte con las recetas de ejemplo: se añaden una a una a las tuyas.
+export function catalogSheet() {
+  const foods = new Map(FOODS.map((f) => [f.name, f]));
+  const macrosOf = (ings, servings) => {
+    const t = ings.reduce((a, [food, g]) => {
+      const f = foods.get(food);
+      if (!f) return a;
+      const k = g / 100;
+      return { kcal: a.kcal + f.per100.kcal * k, p: a.p + f.per100.p * k, c: a.c + f.per100.c * k, f: a.f + f.per100.f * k };
+    }, { kcal: 0, p: 0, c: 0, f: 0 });
+    const n = Math.max(1, servings);
+    return { kcal: Math.round(t.kcal / n), p: Math.round(t.p / n), c: Math.round(t.c / n), f: Math.round(t.f / n) };
+  };
+  const open = new Set();
+  sheet('Recetas de ejemplo', (body) => {
+    const draw = () => {
+      const mine = new Map([...state.meals.values()].map((m) => [m.name.toLowerCase(), m]));
+      body.innerHTML = `<p class="muted small">Ideas para empezar. Añade las que te gusten a tus comidas; las demás no se mezclan con las tuyas.</p>
+        ${['receta', 'main', 'side'].map((t) => {
+          const list = CATALOG.map((r, i) => ({ r, i })).filter(({ r }) => r[1] === t);
+          return `<h3 class="sec">${TYPE_TXT[t]}s</h3><div class="list">${list.map(({ r, i }) => {
+            const has = mine.get(r[0].toLowerCase());
+            const m = macrosOf(r[4], r[2]);
+            return `<div class="cat-item">
+              <div class="cat-top"><div class="row-main"><div class="row-title">${esc(r[0])}</div>
+                <div class="row-sub">${t === 'receta' ? `${r[2]} ración${r[2] === 1 ? '' : 'es'} · por ración: ` : ''}${macroLine(m)}</div></div>
+                <button class="icon-btn fold-btn ${open.has(i) ? 'on' : ''}" data-cfold="${i}" aria-label="Ingredientes">⌄</button></div>
+              ${open.has(i) ? `<div class="fold">${r[4].map(([food, g]) => `<div class="fold-row"><span>${esc(food)}</span><span class="muted">${fmt(g)} g</span></div>`).join('')}</div>` : ''}
+              ${has ? `<div class="cat-actions"><span class="pill ok">En tus comidas</span>${has.source === 'catalogo' ? `<button class="link danger-t" data-cdel="${esc(has.id)}">Quitar</button>` : ''}</div>`
+                : `<button class="btn small-b" data-cadd="${i}">+ Añadir a mis comidas</button>`}
+            </div>`;
+          }).join('')}</div>`;
+        }).join('')}`;
+    };
+    body.onclick = (e) => {
+      const f = e.target.closest('[data-cfold]');
+      if (f) { const i = Number(f.dataset.cfold); open.has(i) ? open.delete(i) : open.add(i); draw(); return; }
+      const a = e.target.closest('[data-cadd]');
+      if (a) { const r = CATALOG[Number(a.dataset.cadd)]; addFromCatalog(r); toast(`${r[0]} añadida`); draw(); return; }
+      const d = e.target.closest('[data-cdel]');
+      if (d) { deleteMeal(d.dataset.cdel); toast('Quitada de tus comidas'); setTimeout(draw, 50); }
+    };
+    draw();
+  });
 }
 
 // ---------- Spoonacular ----------

@@ -5,7 +5,7 @@ import { esc, $, $$, sheet, toast, fmt, macroLine } from '../ui.js';
 import { pickProduct, productForm } from './pickers.js';
 import { TYPE_LABEL } from './add.js';
 import { autoTagsFor } from './prepostview.js';
-import { importCatalog, discoverSheet } from './discover.js';
+import { catalogSheet, discoverSheet } from './discover.js';
 
 const TAGS = { preentreno: 'Preentreno', postentreno: 'Postentreno' };
 let tab = 'receta';
@@ -51,7 +51,7 @@ export function renderMeals(root) {
     if (m) { editMeal(state.meals.get(m.dataset.mid)); return; }
     const p = e.target.closest('[data-pid]');
     if (p) { editProduct(state.products.get(p.dataset.pid)); return; }
-    if (e.target.closest('#ml-cat')) { importCatalog(); return; }
+    if (e.target.closest('#ml-cat')) { catalogSheet(); return; }
     if (e.target.closest('#ml-disc')) { discoverSheet(); return; }
     if (e.target.closest('#ml-new')) {
       if (tab === 'productos') productForm({}, () => toast('Producto guardado'));
