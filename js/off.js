@@ -29,8 +29,10 @@ export async function lookupBarcode(code) {
 }
 
 export async function searchByName(text) {
-  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(text)}&search_simple=1&json=1&page_size=20&fields=${FIELDS}`;
-  const res = await fetch(url);
+  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(text)}&search_simple=1&action=process&json=1&page_size=24&sort_by=unique_scans_n&lc=es&fields=${FIELDS}`;
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 10000);
+  const res = await fetch(url, { signal: ctl.signal }).finally(() => clearTimeout(t));
   if (!res.ok) return [];
   const data = await res.json();
   return (data.products || []).filter((p) => p.code).map(toProduct);

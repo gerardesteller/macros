@@ -135,9 +135,9 @@ export function openAdd(slot = defaultSlot()) {
       body.innerHTML = `
         <div class="seg day">${[d0, d1].map((d) => `<button class="seg-btn ${d === targetDate ? 'on' : ''}" data-day="${d}">Para ${dayName(d).toLowerCase()}</button>`).join('')}</div>
         <div class="seg">${Object.entries(SLOTS).map(([k, v]) => `<button class="seg-btn ${k === slot ? 'on' : ''}" data-slot="${k}">${v}</button>`).join('')}</div>
-        <div class="quick">
+        <div class="search-bar">
+          <button class="input fake-search" id="ad-search">🔍 Buscar por nombre…</button>
           <button class="btn" id="ad-scan">Escanear</button>
-          <button class="btn" id="ad-search">Buscar</button>
         </div>
         <div class="tabs">
           ${[['recientes', 'Recientes'], ['comidas', 'Mis comidas'], ['plato', 'Main + sides']].map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}
@@ -174,7 +174,7 @@ export function openAdd(slot = defaultSlot()) {
       const t = e.target.closest('[data-tab]');
       if (t) { tab = t.dataset.tab; draw(); return; }
       if (e.target.closest('#ad-scan')) { close(); scanProduct((p) => addProductFlow(p, slot)); return; }
-      if (e.target.closest('#ad-search')) { close(); pickProduct((p) => addProductFlow(p, slot), 'Buscar producto'); return; }
+      if (e.target.closest('#ad-search')) { close(); pickProduct((p) => addProductFlow(p, slot), 'Buscar por nombre'); return; }
       const pr = e.target.closest('[data-pid]');
       if (pr) { close(); addProductFlow(state.products.get(pr.dataset.pid), slot); return; }
       const mr = e.target.closest('[data-mid]');

@@ -2,6 +2,7 @@
 import { state, saveProduct, findProductByBarcode, toggleFav, invFor } from '../store.js';
 import { categoryOf, ZONES } from '../rules.js';
 import { lookupBarcode, searchByName } from '../off.js';
+import { searchFoods } from '../foods.js';
 import { startScanner } from '../scanner.js';
 import { macrosFor } from '../calc.js';
 import { UNITS, unitsFor, toBase, qtyLabel } from '../units.js';
@@ -24,19 +25,22 @@ function offRow(p, i) {
 
 // Buscador: productos propios + Open Food Facts + escanear + crear manual.
 // onPick(producto guardado)
-export function pickProduct(onPick, title = 'Elegir producto') {
+export function pickProduct(onPick, title = 'Elegir producto', initial = '') {
   sheet(title, (body, close) => {
     body.innerHTML = `
       <div class="search-bar">
-        <input type="search" placeholder="Buscar producto…" autocomplete="off" class="input" id="pp-q">
+        <input type="search" placeholder="Pollo, plátano, yogur griego…" autocomplete="off" class="input" id="pp-q" value="${esc(initial)}">
         <button class="btn icon" id="pp-scan" aria-label="Escanear">▥</button>
       </div>
       <div id="pp-list" class="list"></div>
+      <div id="pp-foods"></div>
       <div id="pp-off"></div>
       <button class="btn ghost full" id="pp-new">+ Crear producto a mano</button>`;
     const q = $('#pp-q', body);
     const list = $('#pp-list', body);
     const offBox = $('#pp-off', body);
+    const foodsBox = $('#pp-foods', body);
+    let foods = [];
     let offResults = [];
     let timer;
 
@@ -45,29 +49,47 @@ export function pickProduct(onPick, title = 'Elegir producto') {
       let items = [...state.products.values()];
       if (t) items = items.filter((p) => norm(p.name + ' ' + (p.brand || '')).includes(t));
       items.sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.lastUsed || 0) - (a.lastUsed || 0));
+      if (t) items = items.slice(0, 15);
       list.innerHTML = items.length
-        ? items.slice(0, 40).map((p) => productRow(p)).join('')
-        : `<p class="muted pad">${t ? 'Ninguno de tus productos coincide.' : 'Aún no tienes productos. Escanea uno o búscalo.'}</p>`;
+        ? `${t ? '<h3 class="sec">Tus productos</h3>' : ''}${items.slice(0, 40).map((p) => productRow(p)).join('')}`
+        : `<p class="muted pad">${t ? '' : 'Escribe el nombre de un alimento o un producto de supermercado.'}</p>`;
+      // alimentos básicos (sin los que ya tienes guardados)
+      const saved = new Set([...state.products.values()].map((p) => p.genericId).filter(Boolean));
+      foods = t ? searchFoods(q.value).filter((f) => !saved.has(f.id)) : [];
+      foodsBox.innerHTML = foods.length
+        ? `<h3 class="sec">Alimentos básicos</h3><div class="list">${foods.map((f, i) => `<button class="row" data-food="${i}"><div class="row-main"><div class="row-title">${esc(f.name)}</div>
+            <div class="row-sub">${fmt(f.per100.kcal)} kcal · P ${fmt(f.per100.p, 1)} · C ${fmt(f.per100.c, 1)} · G ${fmt(f.per100.f, 1)} / 100 ${f.liquid ? 'ml' : 'g'}</div></div><span class="badge">Básico</span></button>`).join('')}</div>`
+        : '';
     };
     const searchOff = async () => {
       const t = q.value.trim();
       if (t.length < 3) { offBox.innerHTML = ''; return; }
-      offBox.innerHTML = `<p class="muted pad">Buscando en Open Food Facts…</p>`;
+      offBox.innerHTML = `<p class="muted pad">Buscando productos de supermercado…</p>`;
       try {
         offResults = await searchByName(t);
         offBox.innerHTML = offResults.length
-          ? `<h3 class="sec">Open Food Facts</h3><div class="list">${offResults.map(offRow).join('')}</div>`
-          : `<p class="muted pad">Sin resultados en Open Food Facts.</p>`;
+          ? `<h3 class="sec">Productos de supermercado (Open Food Facts)</h3><div class="list">${offResults.map(offRow).join('')}</div>`
+          : `<p class="muted pad">No hay productos de supermercado con ese nombre. Prueba con otras palabras o la marca.</p>`;
       } catch {
-        offBox.innerHTML = `<p class="muted pad">Sin conexión: solo se muestran tus productos.</p>`;
+        offBox.innerHTML = `<p class="muted pad">No se ha podido buscar en Open Food Facts ahora mismo (sin conexión o servicio lento).</p>`;
       }
     };
-    q.addEventListener('input', () => { renderLocal(); clearTimeout(timer); timer = setTimeout(searchOff, 600); });
+    q.addEventListener('input', () => { renderLocal(); clearTimeout(timer); timer = setTimeout(searchOff, 700); });
     renderLocal();
+    if (initial) searchOff();
+    setTimeout(() => q.focus(), 300);
 
     body.addEventListener('click', (e) => {
       const r = e.target.closest('[data-pid]');
       if (r) { close(); onPick(state.products.get(r.dataset.pid)); return; }
+      const fd = e.target.closest('[data-food]');
+      if (fd) {
+        const f = foods[Number(fd.dataset.food)];
+        const { id, generic, ...rest } = f;
+        close();
+        onPick(saveProduct({ ...rest, genericId: id, source: 'generic' }));
+        return;
+      }
       const o = e.target.closest('[data-off]');
       if (o) {
         const p = offResults[Number(o.dataset.off)];
@@ -89,7 +111,8 @@ export function scanProduct(onPick) {
     body.innerHTML = `
       <div class="scan-box"><video id="sc-video" playsinline muted></video><div class="scan-frame"></div></div>
       <p class="muted center" id="sc-msg">Apunta al código de barras del producto.</p>
-      <div class="search-bar"><input class="input" id="sc-code" inputmode="numeric" placeholder="O escribe el código"><button class="btn" id="sc-go">Buscar</button></div>`;
+      <div class="search-bar"><input class="input" id="sc-code" inputmode="numeric" placeholder="O escribe el código"><button class="btn" id="sc-go">Buscar</button></div>
+      <button class="btn ghost full" id="sc-name">Buscar por nombre</button>`;
     const msg = $('#sc-msg', body);
     const handle = async (code) => {
       stopScan();
@@ -107,6 +130,7 @@ export function scanProduct(onPick) {
       }
     };
     $('#sc-go', body).onclick = () => { const c = $('#sc-code', body).value.trim(); if (c) handle(c); };
+    $('#sc-name', body).onclick = () => { stopScan(); close(); pickProduct(onPick, 'Buscar por nombre'); };
     startScanner($('#sc-video', body), handle, (e) => {
       msg.textContent = e && e.name === 'NotAllowedError'
         ? 'Sin permiso para la cámara. Actívalo en Ajustes → Safari → Cámara, o escribe el código.'

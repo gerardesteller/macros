@@ -1,0 +1,170 @@
+// Alimentos básicos sin código de barras. Valores aproximados por 100 g (o 100 ml si liquid).
+// Fuentes de referencia: tablas de composición habituales (BEDCA / USDA). En crudo salvo que se indique.
+// [nombre, kcal, proteína, carbohidratos, grasa, gramos por unidad/ración (opcional), líquido]
+const RAW = [
+  // Carnes y aves
+  ['Pechuga de pollo (cruda)', 110, 23, 0, 1.5, 150],
+  ['Pechuga de pollo a la plancha', 165, 31, 0, 3.6, 120],
+  ['Muslo de pollo sin piel (crudo)', 120, 20, 0, 4.5, 100],
+  ['Pechuga de pavo (cruda)', 105, 24, 0, 1, 150],
+  ['Ternera magra (cruda)', 130, 21, 0, 5, 150],
+  ['Carne picada de ternera 5 % grasa', 135, 21, 0, 5, 125],
+  ['Carne picada mixta (ternera y cerdo)', 240, 18, 0, 18, 125],
+  ['Lomo de cerdo (crudo)', 145, 21, 0, 6.5, 150],
+  ['Solomillo de cerdo (crudo)', 120, 21, 0, 4, 150],
+  ['Hamburguesa de ternera (cruda)', 250, 17, 1, 20, 120],
+  ['Jamón serrano', 240, 31, 0, 13, 15],
+  ['Jamón cocido / york', 110, 18, 1.5, 3.5, 15],
+  ['Pechuga de pavo en lonchas', 100, 19, 2, 1.5, 15],
+  ['Chorizo', 455, 24, 2, 39, 10],
+  ['Bacon / beicon', 400, 14, 1, 38, 15],
+  // Pescados y mariscos
+  ['Salmón (crudo)', 205, 20, 0, 13.5, 125],
+  ['Merluza (cruda)', 75, 16, 0, 1, 150],
+  ['Bacalao fresco (crudo)', 80, 18, 0, 0.7, 150],
+  ['Atún fresco (crudo)', 130, 24, 0, 4, 150],
+  ['Atún en lata al natural (escurrido)', 105, 25, 0, 1, 56],
+  ['Atún en lata en aceite (escurrido)', 190, 27, 0, 9, 56],
+  ['Sardinas en lata en aceite', 210, 24, 0, 12, 85],
+  ['Lubina / dorada (cruda)', 100, 19, 0, 2.5, 150],
+  ['Gambas / langostinos (crudos)', 85, 19, 0, 1, 100],
+  ['Mejillones (cocidos)', 170, 24, 7, 4.5, 100],
+  ['Calamar (crudo)', 90, 16, 3, 1.4, 100],
+  // Huevos y lácteos
+  ['Huevo', 145, 12.5, 0.7, 10, 60],
+  ['Clara de huevo', 50, 11, 0.7, 0.2, 33],
+  ['Leche entera', 63, 3.2, 4.7, 3.6, 250, true],
+  ['Leche semidesnatada', 46, 3.3, 4.8, 1.6, 250, true],
+  ['Leche desnatada', 35, 3.4, 4.9, 0.1, 250, true],
+  ['Bebida de avena', 45, 0.8, 7, 1.5, 250, true],
+  ['Bebida de soja', 40, 3.3, 2.5, 1.8, 250, true],
+  ['Yogur natural', 61, 3.5, 4.7, 3.3, 125],
+  ['Yogur griego', 120, 4, 4, 10, 125],
+  ['Yogur natural desnatado', 40, 4.5, 5.5, 0.2, 125],
+  ['Skyr natural', 63, 11, 4, 0.2, 150],
+  ['Queso fresco batido 0 %', 50, 8, 4, 0.1, 100],
+  ['Queso fresco tipo Burgos', 175, 12, 3, 13, 60],
+  ['Queso fresco light', 90, 13, 3.5, 3, 60],
+  ['Mozzarella', 250, 18, 2, 19, 125],
+  ['Queso curado / manchego', 400, 26, 0.5, 33, 30],
+  ['Queso en lonchas tipo gouda', 350, 25, 0, 27, 20],
+  ['Requesón', 100, 11, 3.5, 4.5, 100],
+  ['Mantequilla', 740, 0.6, 0.6, 82, 10],
+  ['Nata para cocinar 18 %', 190, 2.5, 3.5, 18, 50, true],
+  // Cereales, pan y legumbres
+  ['Arroz blanco (crudo)', 355, 7, 79, 0.6, 80],
+  ['Arroz blanco (cocido)', 130, 2.7, 28, 0.3, 200],
+  ['Arroz integral (crudo)', 355, 7.5, 75, 2.7, 80],
+  ['Pasta (cruda)', 355, 12.5, 71, 1.5, 80],
+  ['Pasta (cocida)', 155, 5.5, 31, 0.9, 200],
+  ['Pasta integral (cruda)', 345, 13, 64, 2.5, 80],
+  ['Noodles de trigo (crudos)', 360, 11, 72, 2, 75],
+  ['Cuscús (crudo)', 360, 12.5, 73, 1.5, 70],
+  ['Quinoa (cruda)', 370, 14, 64, 6, 70],
+  ['Copos de avena', 375, 13.5, 59, 7, 40],
+  ['Pan blanco / barra', 270, 9, 53, 1.5, 60],
+  ['Pan integral', 245, 10, 41, 3.5, 60],
+  ['Pan de molde', 265, 8.5, 48, 4, 28],
+  ['Tortilla de trigo (wrap)', 310, 8.5, 50, 8, 60],
+  ['Tostadas / biscotes', 405, 12, 75, 6, 8],
+  ['Cereales de desayuno tipo corn flakes', 375, 7, 84, 1, 30],
+  ['Patata (cruda)', 77, 2, 17, 0.1, 200],
+  ['Patata cocida', 85, 2, 19, 0.1, 200],
+  ['Boniato (crudo)', 86, 1.6, 20, 0.1, 200],
+  ['Lentejas (crudas)', 330, 24, 49, 1.1, 70],
+  ['Lentejas cocidas', 115, 9, 20, 0.4, 200],
+  ['Garbanzos (crudos)', 365, 19, 61, 6, 70],
+  ['Garbanzos cocidos', 140, 8, 21, 2.5, 200],
+  ['Alubias cocidas', 125, 8.5, 22, 0.5, 200],
+  ['Tofu', 125, 13, 2, 7.5, 100],
+  // Frutas
+  ['Plátano', 90, 1.1, 21, 0.3, 120],
+  ['Manzana', 52, 0.3, 12, 0.2, 180],
+  ['Pera', 57, 0.4, 13, 0.1, 170],
+  ['Naranja', 47, 0.9, 10, 0.1, 180],
+  ['Mandarina', 53, 0.8, 12, 0.3, 80],
+  ['Fresas', 32, 0.7, 6, 0.3, 150],
+  ['Arándanos', 57, 0.7, 12, 0.3, 125],
+  ['Uvas', 69, 0.7, 16, 0.2, 150],
+  ['Kiwi', 61, 1.1, 13, 0.5, 75],
+  ['Piña', 50, 0.5, 12, 0.1, 150],
+  ['Melón', 34, 0.8, 8, 0.2, 200],
+  ['Sandía', 30, 0.6, 7.5, 0.2, 250],
+  ['Melocotón', 39, 0.9, 9, 0.3, 150],
+  ['Mango', 60, 0.8, 14, 0.4, 200],
+  ['Aguacate', 160, 2, 2, 15, 150],
+  ['Dátiles', 280, 2.5, 67, 0.4, 8],
+  ['Pasas', 300, 3, 75, 0.5, 30],
+  // Verduras
+  ['Tomate', 18, 0.9, 3, 0.2, 120],
+  ['Lechuga', 15, 1.2, 1.7, 0.2, 80],
+  ['Espinacas', 23, 2.9, 1.4, 0.4, 100],
+  ['Brócoli', 34, 2.8, 4, 0.4, 150],
+  ['Calabacín', 17, 1.2, 2.5, 0.3, 200],
+  ['Berenjena', 25, 1, 4.5, 0.2, 250],
+  ['Pimiento rojo', 31, 1, 5, 0.3, 150],
+  ['Pimiento verde', 20, 0.9, 3, 0.2, 150],
+  ['Cebolla', 40, 1.1, 8, 0.1, 110],
+  ['Zanahoria', 41, 0.9, 8, 0.2, 80],
+  ['Pepino', 15, 0.7, 2.5, 0.1, 200],
+  ['Champiñones', 22, 3.1, 1, 0.3, 100],
+  ['Judías verdes', 31, 1.8, 5, 0.2, 150],
+  ['Coliflor', 25, 1.9, 3, 0.3, 150],
+  ['Espárragos', 20, 2.2, 2, 0.1, 100],
+  ['Guisantes', 80, 5.4, 11, 0.4, 100],
+  ['Maíz dulce en lata', 85, 2.9, 15, 1.2, 80],
+  ['Tomate triturado / tomate natural en lata', 25, 1.2, 4, 0.2, 100],
+  ['Tomate frito', 85, 1.5, 11, 3.5, 50],
+  // Grasas, frutos secos y otros
+  ['Aceite de oliva', 884, 0, 0, 100, 10],
+  ['Aceite de girasol', 884, 0, 0, 100, 10],
+  ['Almendras', 600, 21, 9, 52, 30],
+  ['Nueces', 655, 15, 7, 65, 30],
+  ['Cacahuetes', 590, 25, 12, 49, 30],
+  ['Crema de cacahuete', 600, 25, 12, 50, 15],
+  ['Anacardos', 575, 18, 27, 44, 30],
+  ['Pistachos', 570, 20, 18, 46, 30],
+  ['Chocolate negro 70 %', 580, 8, 33, 42, 20],
+  ['Miel', 305, 0.4, 82, 0, 15],
+  ['Azúcar', 400, 0, 100, 0, 8],
+  ['Mermelada', 250, 0.4, 60, 0.1, 15],
+  ['Mayonesa', 680, 1.5, 1.5, 75, 15],
+  ['Ketchup', 110, 1.3, 25, 0.2, 15],
+  ['Hummus', 250, 7.5, 14, 18, 50],
+  ['Proteína en polvo (whey)', 380, 78, 7, 5, 30],
+  // Bebidas
+  ['Café solo', 2, 0.1, 0, 0, 50, true],
+  ['Zumo de naranja', 45, 0.7, 10, 0.2, 200, true],
+  ['Refresco de cola', 42, 0, 10.6, 0, 330, true],
+  ['Refresco de cola zero', 0, 0, 0, 0, 330, true],
+  ['Cerveza', 43, 0.5, 3.5, 0, 330, true],
+  ['Cerveza sin alcohol', 25, 0.3, 5, 0, 330, true],
+  ['Vino tinto', 85, 0.1, 2.6, 0, 150, true],
+  ['Bebida isotónica', 25, 0, 6, 0, 500, true],
+];
+
+export const FOODS = RAW.map(([name, kcal, p, c, f, serving, liquid], i) => ({
+  id: `food-${i}`,
+  generic: true,
+  name, brand: 'Genérico',
+  per100: { kcal, p, c, f },
+  servingGrams: serving || null,
+  liquid: !!liquid,
+}));
+
+const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+export function searchFoods(text, limit = 12) {
+  const words = norm(text).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return FOODS
+    .map((f) => {
+      const n = norm(f.name);
+      if (!words.every((w) => n.includes(w))) return null;
+      return { f, score: (n.startsWith(words[0]) ? 0 : 1) + n.length / 100 };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.score - b.score)
+    .slice(0, limit)
+    .map((x) => x.f);
+}
