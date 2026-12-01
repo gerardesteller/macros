@@ -4,6 +4,8 @@ import { mealMacros, macrosFor } from '../calc.js';
 import { esc, $, $$, sheet, toast, fmt, macroLine } from '../ui.js';
 import { pickProduct, productForm } from './pickers.js';
 import { TYPE_LABEL } from './add.js';
+import { autoTagsFor } from './prepostview.js';
+import { importCatalog, discoverSheet } from './discover.js';
 
 const TAGS = { preentreno: 'Preentreno', postentreno: 'Postentreno' };
 let tab = 'receta';
@@ -30,7 +32,7 @@ export function renderMeals(root) {
             const mac = m.type === 'receta' ? mm.perServing : mm.total;
             return `<button class="row" data-mid="${esc(m.id)}"><div class="row-main"><div class="row-title">${esc(m.name)}</div>
               <div class="row-sub">${m.type === 'receta' ? `${m.servings} raciones · por ración: ` : `${fmt(mm.grams)} g · `}${macroLine(mac)}</div>
-              ${(m.tags || []).length ? `<div class="tags">${m.tags.map((t) => `<span class="tag">${TAGS[t] || esc(t)}</span>`).join('')}</div>` : ''}</div></button>`;
+              ${(() => { const tags = [...(m.tags || []).map((t) => TAGS[t] || t), ...autoTagsFor(m.id).filter((a) => !(m.tags || []).includes(a.startsWith('Antes') ? 'preentreno' : 'postentreno'))]; return tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''; })()}</div></button>`;
           }).join('')}</div>`
         : `<p class="muted pad">${empty}</p>`;
     }
@@ -38,6 +40,7 @@ export function renderMeals(root) {
       <header class="topbar"><h1>Comidas</h1></header>
       <div class="tabs">${tabs.map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}</div>
       <section class="card">${content}</section>
+      ${tab === 'receta' ? `<div class="quick"><button class="btn" id="ml-cat">Recetas de ejemplo</button><button class="btn" id="ml-disc">Descubrir con lo que tengo</button></div>` : ''}
       <button class="btn primary full" id="ml-new">+ ${tab === 'productos' ? 'Nuevo producto' : `Nuevo ${TYPE_LABEL[tab].toLowerCase()}`}</button>
       <div class="spacer"></div>`;
   };
@@ -48,6 +51,8 @@ export function renderMeals(root) {
     if (m) { editMeal(state.meals.get(m.dataset.mid)); return; }
     const p = e.target.closest('[data-pid]');
     if (p) { editProduct(state.products.get(p.dataset.pid)); return; }
+    if (e.target.closest('#ml-cat')) { importCatalog(); return; }
+    if (e.target.closest('#ml-disc')) { discoverSheet(); return; }
     if (e.target.closest('#ml-new')) {
       if (tab === 'productos') productForm({}, () => toast('Producto guardado'));
       else editMeal({ type: tab, name: '', servings: tab === 'receta' ? 2 : 1, items: [], tags: [] });
@@ -94,6 +99,8 @@ export function editMeal(meal) {
             <button class="icon-btn" data-rm="${i}" aria-label="Quitar">✕</button></div>`;
         }).join('') || '<p class="muted pad">Añade los ingredientes con sus gramos.</p>'}</div>
         <button class="btn full" id="em-add">+ Añadir ingrediente</button>
+        ${m.notes ? `<details class="fc-more"><summary class="small">Ingredientes de la receta original</summary><pre class="notes">${esc(m.notes)}</pre></details>` : ''}
+        ${m.sourceUrl ? `<p class="small"><a href="${esc(m.sourceUrl)}" target="_blank" rel="noopener">Ver la receta completa</a></p>` : ''}
         <div class="chips">${Object.entries(TAGS).map(([k, v]) => `<button class="chip ${m.tags.includes(k) ? 'on' : ''}" data-tag="${k}">${v}</button>`).join('')}</div>
         <p class="macro-preview">${isRec ? `Total: ${macroLine(mm.total)}<br>Por ración: ${macroLine(mm.perServing)}` : `${fmt(mm.grams)} g · ${macroLine(mm.total)}`}</p>
         <button class="btn primary full" id="em-save">Guardar</button>

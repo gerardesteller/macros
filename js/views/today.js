@@ -8,6 +8,9 @@ import { expiringSoon, invItemSheet, invLabel } from './home.js';
 import { entryLabel, UNITS, parseQty, qtyInputText, qtyLabel } from '../units.js';
 import { saveAsRecipeSheet, editEntryIngredients } from './entrytools.js';
 import { forecastAll, shortages, shortDate, syncAutoBasket } from './shopping.js';
+import { weightCard, reviewCard, bindReview, weightSheet } from './weightview.js';
+import { proteinAlert, bindProteinAlert } from './protein.js';
+import { prePostCard, bindPrePost } from './prepostview.js';
 
 function dateLabel(d) {
   const t = todayStr();
@@ -35,7 +38,10 @@ export function renderToday(root) {
       <button class="icon-btn" id="td-next" aria-label="Día siguiente">›</button>
     </header>
     ${state.date > todayStr() ? `<p class="note">Día planificado: lo que añadas aquí cuenta para ${esc(dateLabel(state.date).toLowerCase())}. Útil para meal prep.</p>` : ''}
+    ${isToday ? reviewCard() : ''}
     ${isToday ? alertsCard() : ''}
+    ${isToday ? proteinAlert() : ''}
+    ${isToday ? prePostCard() : ''}
     ${libre ? freeDayCard(state.date) : `
     <section class="card summary">
       ${ring(total.kcal, tg.kcal, { sub: `de ${fmt(tg.kcal)} kcal`, label: 'Calorías' })}
@@ -47,6 +53,7 @@ export function renderToday(root) {
     </section>
     ${isToday && state.diary.length && rem.kcal > 150 ? `<button class="btn full ideas-btn" id="td-ideas">Ideas para cerrar el día · faltan ${fmt(rem.kcal)} kcal${rem.p > 5 ? ` y ${fmt(rem.p)} g de proteína` : ''}</button>` : ''}`}
     ${activityCard(state.date, tg)}
+    ${isToday ? weightCard() : ''}
     ${state.date <= todayStr() && !libre ? '<button class="link small-link" id="td-free">Marcar como día libre</button>' : ''}
     ${bySlot.map(({ k, label, list }) => {
       const s = sumMacros(list.map((e) => e.macros));
@@ -71,6 +78,8 @@ export function renderToday(root) {
   root.querySelectorAll('[data-eid]').forEach((b) => (b.onclick = () => editEntry(state.diary.find((e) => e.id === b.dataset.eid))));
   const on = (id, fn) => { const el = $(id, root); if (el) el.onclick = fn; };
   on('#act-open', () => activitySheet(state.date));
+  on('#wt-open', () => weightSheet());
+  if (isToday) { bindReview(root); bindProteinAlert(root); bindPrePost(root); }
   on('#wk-open', () => weekSheet());
   on('#td-ideas', () => ideasSheet(rem));
   on('#td-free', () => freeDaySheet(state.date));

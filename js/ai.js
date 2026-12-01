@@ -39,6 +39,27 @@ function parse(raw) {
   return { items, kcal: items.length ? tot.kcal : n(j.kcal), p: items.length ? tot.p : n(j.p), c: items.length ? tot.c : n(j.c), f: items.length ? tot.f : n(j.f), note: String(j.note || '') };
 }
 
+// Llama a Gemini y devuelve el JSON de la respuesta. parts = texto y, opcionalmente, imágenes.
+export async function askJSON(parts) {
+  const { m, ai } = await load();
+  let lastErr;
+  for (const name of MODELS) {
+    try {
+      const model = m.getGenerativeModel(ai, { model: name, generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } });
+      const res = await model.generateContent(parts);
+      const txt = res.response.text().trim().replace(/^```(json)?/i, '').replace(/```$/, '').trim();
+      const start = txt.search(/[[{]/);
+      const end = Math.max(txt.lastIndexOf('}'), txt.lastIndexOf(']'));
+      return { json: JSON.parse(txt.slice(start, end + 1)), model: name };
+    } catch (e) {
+      lastErr = e;
+      const msg = String(e && (e.message || e));
+      if (!/not found|404|not supported|does not exist|unsupported/i.test(msg)) break;
+    }
+  }
+  throw lastErr;
+}
+
 export async function estimateDay(text) {
   const { m, ai } = await load();
   let lastErr;
@@ -54,6 +75,70 @@ export async function estimateDay(text) {
     }
   }
   throw lastErr;
+}
+
+// Foto → JPEG reducido en base64 para mandarlo a la IA.
+export function imagePart(file, maxSide = 1400) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const data = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+      resolve({ inlineData: { data, mimeType: 'image/jpeg' } });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('No se pudo leer la foto')); };
+    img.src = url;
+  });
+}
+
+const num = (x) => { const n = Number(String(x ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : null; };
+
+// Lee una tabla nutricional. Devuelve valores por 100 g/ml.
+export async function readLabel(file) {
+  const img = await imagePart(file);
+  const prompt = `Esta foto es la tabla de información nutricional de un envase de alimento.
+Devuelve SOLO JSON: {"per":"100g"|"100ml","kcal":0,"p":0,"c":0,"f":0,"serving":null,"package":null,"name":null,"ok":true}
+- kcal, p (proteínas g), c (hidratos de carbono g, NO "de los cuales azúcares"), f (grasas g, NO "saturadas") POR 100 g o 100 ml.
+- Si la tabla solo da valores por ración, conviértelos a 100 g usando el tamaño de la ración.
+- Si solo aparece energía en kJ, conviértela a kcal (kJ / 4,184).
+- serving: gramos o ml de una ración si aparece; package: contenido total del envase si aparece; name: nombre del producto si se ve.
+- ok=false si no se ve una tabla nutricional legible.`;
+  const { json } = await askJSON([prompt, img]);
+  if (json.ok === false) throw new Error('NO_TABLE');
+  return {
+    per100: { kcal: Math.round(num(json.kcal) ?? 0), p: num(json.p) ?? 0, c: num(json.c) ?? 0, f: num(json.f) ?? 0 },
+    liquid: json.per === '100ml',
+    servingGrams: num(json.serving),
+    packageQty: num(json.package),
+    name: json.name || null,
+  };
+}
+
+// Lee un ticket de compra (foto) o un pedido online (texto). Devuelve líneas.
+export async function readReceipt({ file, text, store = '' }) {
+  const prompt = `${file ? 'Esta foto es un ticket de supermercado' : 'Este texto es un pedido online o ticket de supermercado'}${store ? ` de ${store}` : ''}.
+Extrae los productos comprados. Devuelve SOLO JSON: {"items":[{"raw":"texto tal cual","name":"nombre claro en español","qty":1,"size":null,"unit":null}]}
+- raw: el texto de la línea tal como aparece (abreviaturas incluidas).
+- name: qué producto es, sin marca si no está clara (p. ej. "pechuga de pollo", "leche semidesnatada").
+- qty: número de unidades o paquetes comprados.
+- size + unit: tamaño de cada paquete si aparece (p. ej. 650 y "g", 1 y "l").
+- Ignora totales, descuentos, bolsas, IVA, tarjetas y puntos.`;
+  const parts = [prompt];
+  if (file) parts.push(await imagePart(file, 1800));
+  if (text) parts.push(`Texto:\n"""${text.slice(0, 8000)}"""`);
+  const { json } = await askJSON(parts);
+  return (json.items || []).map((i) => ({
+    raw: String(i.raw || i.name || '').trim(),
+    name: String(i.name || i.raw || '').trim(),
+    qty: num(i.qty) || 1,
+    size: num(i.size),
+    unit: i.unit ? String(i.unit).toLowerCase() : null,
+  })).filter((i) => i.raw);
 }
 
 export function aiErrorText(e) {

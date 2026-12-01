@@ -3,6 +3,7 @@ import { state, saveProduct, findProductByBarcode, toggleFav, invFor } from '../
 import { categoryOf, ZONES } from '../rules.js';
 import { lookupBarcode, searchByName } from '../off.js';
 import { searchFoods } from '../foods.js';
+import { readLabel, aiErrorText } from '../ai.js';
 import { startScanner } from '../scanner.js';
 import { macrosFor } from '../calc.js';
 import { UNITS, unitsFor, toBase, qtyLabel, parseQty, qtyInputText } from '../units.js';
@@ -149,6 +150,8 @@ export function productForm(p, onSaved, { note = '' } = {}) {
       <label class="field"><span>Nombre</span><input class="input" id="pf-name" value="${esc(v.name)}" required></label>
       <label class="field"><span>Marca</span><input class="input" id="pf-brand" value="${esc(v.brand || '')}"></label>
       <p class="sec">Valores por cada 100 g (o 100 ml si es bebida)</p>
+      <label class="btn full label-btn">📷 Leer la etiqueta con la cámara<input type="file" accept="image/*" capture="environment" id="pf-photo" hidden></label>
+      <p class="muted small center" id="pf-ai"></p>
       <div class="grid4">
         <label class="field"><span>kcal</span><input class="input" id="pf-kcal" inputmode="decimal" value="${esc(v.per100.kcal)}"></label>
         <label class="field"><span>Proteína</span><input class="input" id="pf-p" inputmode="decimal" value="${esc(v.per100.p)}"></label>
@@ -164,6 +167,26 @@ export function productForm(p, onSaved, { note = '' } = {}) {
       ${v.barcode ? `<p class="muted small">Código: ${esc(v.barcode)}</p>` : ''}
       <button class="btn primary full" id="pf-save">Guardar</button>`;
     const num = (id) => Number(String($(id, body).value).replace(',', '.')) || 0;
+    $('#pf-photo', body).onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const msg = $('#pf-ai', body);
+      msg.textContent = 'Leyendo la etiqueta…';
+      try {
+        const r = await readLabel(file);
+        const set = (id, val) => { if (val != null && val !== '') $(id, body).value = String(Math.round(val * 10) / 10); };
+        set('#pf-kcal', r.per100.kcal); set('#pf-p', r.per100.p); set('#pf-c', r.per100.c); set('#pf-f', r.per100.f);
+        if (r.servingGrams) set('#pf-serv', r.servingGrams);
+        if (r.packageQty) set('#pf-pack', r.packageQty);
+        $('#pf-liq', body).checked = !!r.liquid;
+        if (r.name && !$('#pf-name', body).value.trim()) $('#pf-name', body).value = r.name;
+        msg.textContent = 'Listo. Revisa los números con la etiqueta antes de guardar.';
+      } catch (err) {
+        console.error(err);
+        msg.textContent = err.message === 'NO_TABLE' ? 'No veo una tabla nutricional en la foto. Prueba más cerca y con buena luz.' : aiErrorText(err);
+      }
+      e.target.value = '';
+    };
     $('#pf-save', body).onclick = () => {
       const name = $('#pf-name', body).value.trim();
       if (!name) { toast('Ponle un nombre'); return; }

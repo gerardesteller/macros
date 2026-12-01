@@ -101,7 +101,8 @@ function askFactor(meal, onDone) {
       <div class="chips">${opts.map((o) => `<button class="chip" data-x="${o}">${esc(qtyLabel(o, 'racion').replace(/ raci(ón|ones)$/, ''))}</button>`).join('')}</div>
       <p class="macro-preview" id="mf-prev"></p>
       ${hasInventory(meal.items || []) ? '<label class="switch inv-box"><input type="checkbox" id="mf-deduct" checked> Descontar ingredientes de casa</label>' : ''}
-      <button class="btn primary full" id="mf-ok">Añadir</button>`;
+      <button class="btn primary full" id="mf-ok">Añadir</button>
+      <button class="btn full" id="mf-adj">Ajustar cantidades a mis macros</button>`;
     const inp = $('#mf-x', body);
     const prev = () => { $('#mf-prev', body).textContent = macroLine(scaleMacros(base, parseQty(inp.value))); };
     inp.addEventListener('input', prev);
@@ -114,6 +115,60 @@ function askFactor(meal, onDone) {
       close();
       onDone(x, { deduct: d ? d.checked : false });
     };
+    $('#mf-adj', body).onclick = () => {
+      const x = parseQty(inp.value) || 1;
+      const d = $('#mf-deduct', body);
+      close();
+      onDone(x, { deduct: d ? d.checked : false, adjust: true });
+    };
+  });
+}
+
+// Objetivo para una comida: lo que falta del día, o una parte si aún quedan más comidas.
+function mealTarget(slot, rem, dayT) {
+  const lastMeal = slot === 'cena' || new Date().getHours() >= 19;
+  const share = { desayuno: 0.25, comida: 0.35, snacks: 0.12, cena: 0.3 }[slot] || 0.3;
+  if (lastMeal) return rem;
+  const k = (key) => Math.max(0, Math.min(rem[key], dayT[key] * share * 1.15));
+  return { kcal: k('kcal'), p: k('p'), c: k('c'), f: k('f') };
+}
+
+async function adjustSheet(meal, slot, x, deduct) {
+  const { targetsFor, consumedFor } = await import('./day.js');
+  const { optimize } = await import('../optimize.js');
+  const date = entryDate();
+  const dayT = targetsFor(date);
+  const done = consumedFor(date);
+  const rem = { kcal: Math.max(0, dayT.kcal - done.kcal), p: Math.max(0, dayT.p - done.p), c: Math.max(0, dayT.c - done.c), f: Math.max(0, dayT.f - done.f) };
+  const target = mealTarget(slot, rem, dayT);
+  const items = mealItems(meal, x).map((it) => {
+    const p = state.products.get(it.productId);
+    const avail = invFor(it.productId).reduce((a, i) => a + i.qty, 0);
+    return p ? { ...it, per100: p.per100, name: p.name, available: avail > 0 ? avail : undefined } : null;
+  }).filter(Boolean);
+  const r = optimize(items, target);
+  const orig = optimize(items, target, { rounds: 0 }).macros;
+  sheet(`Ajustar: ${meal.name}`, (body, close) => {
+    body.innerHTML = `
+      <p class="muted small">Objetivo para esta comida: ${macroLine(target)}</p>
+      <div class="list">${r.items.map((it) => `<div class="row static"><div class="row-main"><div class="row-title">${esc(it.name)}</div>
+        <div class="row-sub">${it.newGrams === Math.round(it.grams) ? `${fmt(it.grams)} g (igual)` : `${fmt(it.grams)} → <b>${fmt(it.newGrams)} g</b>`}${it.available != null && it.newGrams >= it.available ? ' · todo lo que tienes' : ''}</div></div></div>`).join('')}</div>
+      <p class="small">Original: ${macroLine(orig)}</p>
+      <p class="macro-preview">Ajustada: ${macroLine(r.macros)}</p>
+      <p class="muted small">La proteína principal nunca baja, la base (arroz, pasta…) se mueve hasta ±35 % y aceites y salsas casi no cambian.</p>
+      <button class="btn primary full" id="aj-ok">Añadir la versión ajustada</button>
+      <button class="btn full" id="aj-orig">Añadir la original</button>`;
+    $('#aj-ok', body).onclick = () => {
+      const newItems = r.items.map((it) => ({ productId: it.productId, grams: it.newGrams }));
+      const deducted = deduct ? deductItems(newItems) : [];
+      addEntry({
+        date: entryDate(), slot, kind: 'meal', refId: meal.id, name: `${meal.name} (ajustada)`, mealType: meal.type,
+        amount: x, unit: meal.type === 'receta' ? 'ración' : '×', macros: r.macros, items: newItems, deducted, modified: true,
+      });
+      close();
+      toast('Añadida la versión ajustada');
+    };
+    $('#aj-orig', body).onclick = () => { logMeal(meal, slot, x, {}, { deduct }); close(); toast(`${meal.name} añadido`); };
   });
 }
 
@@ -182,7 +237,7 @@ export function openAdd(slot = defaultSlot()) {
       if (mr && tab !== 'plato') {
         const meal = state.meals.get(mr.dataset.mid);
         close();
-        askFactor(meal, (x, opt) => { logMeal(meal, slot, x, {}, opt); toast(`${meal.name} añadido`); });
+        askFactor(meal, (x, opt) => { if (opt.adjust) adjustSheet(meal, slot, x, opt.deduct); else { logMeal(meal, slot, x, {}, opt); toast(`${meal.name} añadido`); } });
       }
     });
     draw();

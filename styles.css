@@ -216,3 +216,19 @@ button { font: inherit; color: inherit; }
 .shop-alert h2 { font-size: 16px; margin-bottom: 4px; }
 .row.basket { cursor: default; }
 .row.basket.done .row-title { text-decoration: line-through; color: var(--muted); }
+.label-btn { margin: 4px 0 2px; cursor: pointer; }
+.weight { display: block; width: 100%; text-align: left; border: 0; cursor: pointer; }
+.review { border: 1px solid var(--accent); }
+.review h2 { margin-bottom: 4px; }
+.wt-dot { fill: var(--muted); opacity: .6; }
+.wt-avg { stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.prepost { border: 1px solid var(--p); } .prepost h2 { font-size: 16px; margin-bottom: 4px; }
+.rc-line { border-top: 1px solid var(--line); padding: 8px 0; }
+.rc-line:first-child { border-top: 0; }
+.rc-line.off { opacity: .5; }
+.rc-top { display: flex; gap: 8px; align-items: flex-start; }
+.rc-prod { padding: 2px 0; text-align: left; font-size: 15px; }
+.rc-line .grid3 .input { padding: 8px; min-height: 38px; }
+.sp-img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; }
+.ing-list { margin: 0 0 8px; padding-left: 18px; font-size: 14px; }
+.notes { white-space: pre-wrap; font: inherit; font-size: 13px; color: var(--muted); margin: 6px 0; }

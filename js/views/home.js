@@ -3,6 +3,7 @@ import { state, saveInv, deleteInv, saveProduct } from '../store.js';
 import { ZONES, categoryOf, canFreeze, expiryFor, daysLeft, daysFromNow } from '../rules.js';
 import { esc, $, sheet, toast, fmt } from '../ui.js';
 import { pickProduct, scanProduct } from './pickers.js';
+import { receiptSheet } from './receipt.js';
 import { forecastCard, shopSettingsSheet, basketHtml, bindBasket, syncAutoBasket, daysLeftMap } from './shopping.js';
 
 let zone = 'nevera';
@@ -81,6 +82,7 @@ export function renderHome(root) {
         <button class="btn" id="hm-scan">Escanear compra</button>
         <button class="btn" id="hm-add">Buscar y añadir</button>
       </div>
+      <button class="btn full" id="hm-receipt">Ticket o pedido online</button>
       <div class="spacer"></div>`;
   }
   if (!root.dataset.basketBound) {
@@ -94,6 +96,7 @@ export function renderHome(root) {
     if (r) { invItemSheet(state.inventory.get(r.dataset.inv)); return; }
     if (e.target.closest('#fc-setup')) { shopSettingsSheet(); return; }
     if (e.target.closest('#hm-scan')) { scanLoop(); return; }
+    if (e.target.closest('#hm-receipt')) { receiptSheet(); return; }
     if (e.target.closest('#hm-add')) pickProduct((p) => addToHome(p), 'Añadir a casa');
   };
 }

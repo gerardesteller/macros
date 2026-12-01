@@ -76,6 +76,8 @@ export function goalKcal(profile, maint) {
     case 'musculo_sin_grasa': k = maint * 1.03; break;
     case 'adelgazar': k = maint - Math.min(maint * 0.25, bmi(profile) >= 30 ? 1000 : 750); break;
   }
+  // Ajuste acumulado de las revisiones de peso (±125 kcal cada vez).
+  k += Number(profile.kcalAdjust) || 0;
   return Math.max(k, minKcal(profile));
 }
 

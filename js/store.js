@@ -12,7 +12,10 @@ export const state = {
   meals: new Map(),
   inventory: new Map(),
   history: [],       // entradas de los últimos 28 días (tendencias)
+  historyDays: new Map(), // días (entrenos) de los últimos 28 días
   basket: new Map(), // la Cesta
+  weights: [],       // pesajes de los últimos 90 días
+  aliases: new Map(), // texto de ticket -> producto
   date: todayStr(),
   diary: [],        // entradas del día seleccionado
   weekDiary: [],    // entradas de la semana del día seleccionado
@@ -59,6 +62,12 @@ export function start(uid) {
     onSnapshot(userCol('meals'), (s) => { state.meals = mapFromSnap(s); emit(); }),
     onSnapshot(userCol('inventory'), (s) => { state.inventory = mapFromSnap(s); emit(); }),
     onSnapshot(userCol('basket'), (s) => { state.basket = mapFromSnap(s); emit(); }),
+    onSnapshot(query(userCol('days'), where('date', '>=', addDays(todayStr(), -28))), (s) => { state.historyDays = mapFromSnap(s); emit(); }),
+    onSnapshot(userCol('receiptAliases'), (s) => { state.aliases = mapFromSnap(s); emit(); }),
+    onSnapshot(query(userCol('weights'), where('date', '>=', addDays(todayStr(), -90))), (s) => {
+      state.weights = [...mapFromSnap(s).values()].sort((a, b) => a.date.localeCompare(b.date));
+      emit();
+    }),
     onSnapshot(query(userCol('diary'), where('date', '>=', addDays(todayStr(), -28))), (s) => {
       const list = [];
       s.forEach((d) => list.push({ id: d.id, ...d.data() }));
@@ -75,7 +84,7 @@ export function stop() {
   if (diaryUnsub) diaryUnsub();
   if (daysUnsub) daysUnsub();
   diaryUnsub = null; daysUnsub = null; weekKey = null;
-  Object.assign(state, { uid: null, profile: null, profileLoaded: false, products: new Map(), meals: new Map(), inventory: new Map(), basket: new Map(), history: [], diary: [], weekDiary: [], days: new Map() });
+  Object.assign(state, { uid: null, profile: null, profileLoaded: false, products: new Map(), meals: new Map(), inventory: new Map(), basket: new Map(), aliases: new Map(), historyDays: new Map(), weights: [], history: [], diary: [], weekDiary: [], days: new Map() });
 }
 
 export function setDate(date) {
@@ -259,4 +268,29 @@ export function deleteBasket(id) {
   state.basket.delete(id);
   write(deleteDoc(userDoc('basket', id)));
   emit();
+}
+
+// ---------- Peso ----------
+export function saveWeight(date, kg) {
+  const data = stamp({ id: date, date, kg }, true);
+  state.weights = [...state.weights.filter((w) => w.date !== date), data].sort((a, b) => a.date.localeCompare(b.date));
+  write(setDoc(userDoc('weights', date), data, { merge: true }));
+  emit();
+}
+
+export function deleteWeight(date) {
+  state.weights = state.weights.filter((w) => w.date !== date);
+  write(deleteDoc(userDoc('weights', date)));
+  emit();
+}
+
+// ---------- Alias de ticket ----------
+export const aliasKey = (store, raw) =>
+  `${store}|${raw}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9|]+/g, '-').slice(0, 140);
+
+export function saveAlias(store, raw, productId) {
+  const id = aliasKey(store, raw);
+  const data = stamp({ id, store, raw, productId }, !state.aliases.has(id));
+  state.aliases.set(id, data);
+  write(setDoc(userDoc('receiptAliases', id), data, { merge: true }));
 }

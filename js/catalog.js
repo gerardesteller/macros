@@ -1,0 +1,26 @@
+// Catálogo inicial de recetas fit hechas con los alimentos básicos (cantidades de la receta completa).
+// [nombre, tipo, raciones, etiquetas, [[alimento básico, gramos], …]]
+export const CATALOG = [
+  ['Arroz con pollo y verduras', 'receta', 2, ['postentreno'], [['Pechuga de pollo (cruda)', 300], ['Arroz blanco (crudo)', 160], ['Pimiento rojo', 120], ['Cebolla', 80], ['Calabacín', 150], ['Aceite de oliva', 15]]],
+  ['Pasta con atún y tomate', 'receta', 2, [], [['Pasta (cruda)', 180], ['Atún en lata al natural (escurrido)', 160], ['Tomate triturado / tomate natural en lata', 300], ['Cebolla', 60], ['Aceite de oliva', 10]]],
+  ['Lentejas estofadas', 'receta', 4, [], [['Lentejas (crudas)', 300], ['Zanahoria', 120], ['Patata (cruda)', 300], ['Cebolla', 100], ['Pimiento verde', 80], ['Chorizo', 60], ['Aceite de oliva', 20]]],
+  ['Garbanzos con espinacas', 'receta', 3, [], [['Garbanzos cocidos', 600], ['Espinacas', 300], ['Cebolla', 80], ['Huevo', 120], ['Aceite de oliva', 20]]],
+  ['Salmón al horno con patata', 'receta', 2, [], [['Salmón (crudo)', 300], ['Patata (cruda)', 400], ['Espárragos', 200], ['Aceite de oliva', 10]]],
+  ['Merluza con verduras', 'receta', 2, [], [['Merluza (cruda)', 360], ['Calabacín', 200], ['Pimiento rojo', 120], ['Patata (cruda)', 300], ['Aceite de oliva', 15]]],
+  ['Tortilla de patata', 'receta', 4, [], [['Huevo', 360], ['Patata (cruda)', 600], ['Cebolla', 150], ['Aceite de oliva', 40]]],
+  ['Revuelto de claras con pavo', 'receta', 1, ['preentreno'], [['Clara de huevo', 200], ['Huevo', 60], ['Pechuga de pavo en lonchas', 60], ['Pan integral', 60]]],
+  ['Bowl de yogur griego con avena y fruta', 'receta', 1, ['preentreno'], [['Yogur griego', 170], ['Copos de avena', 40], ['Arándanos', 80], ['Miel', 10]]],
+  ['Porridge de avena con plátano', 'receta', 1, ['preentreno'], [['Copos de avena', 60], ['Leche semidesnatada', 250], ['Plátano', 120], ['Crema de cacahuete', 15]]],
+  ['Batido de proteína con plátano', 'receta', 1, ['postentreno'], [['Proteína en polvo (whey)', 30], ['Leche semidesnatada', 300], ['Plátano', 120]]],
+  ['Wrap de pollo', 'receta', 1, [], [['Tortilla de trigo (wrap)', 60], ['Pechuga de pollo a la plancha', 120], ['Lechuga', 40], ['Tomate', 60], ['Queso fresco light', 40]]],
+  ['Ternera salteada con noodles', 'receta', 2, ['postentreno'], [['Ternera magra (cruda)', 300], ['Noodles de trigo (crudos)', 150], ['Brócoli', 200], ['Pimiento rojo', 120], ['Aceite de oliva', 15]]],
+  ['Ensalada de quinoa y garbanzos', 'receta', 2, [], [['Quinoa (cruda)', 120], ['Garbanzos cocidos', 250], ['Tomate', 200], ['Pepino', 150], ['Queso fresco tipo Burgos', 120], ['Aceite de oliva', 15]]],
+  ['Pechuga de pollo a la plancha', 'main', 1, [], [['Pechuga de pollo (cruda)', 180]]],
+  ['Salmón a la plancha', 'main', 1, [], [['Salmón (crudo)', 150]]],
+  ['Huevos revueltos', 'main', 1, [], [['Huevo', 180], ['Aceite de oliva', 5]]],
+  ['Arroz blanco', 'side', 1, [], [['Arroz blanco (crudo)', 80]]],
+  ['Patata cocida', 'side', 1, [], [['Patata cocida', 250]]],
+  ['Ensalada verde', 'side', 1, [], [['Lechuga', 80], ['Tomate', 120], ['Pepino', 80], ['Aceite de oliva', 10]]],
+  ['Brócoli al vapor', 'side', 1, [], [['Brócoli', 200]]],
+  ['Pan integral', 'side', 1, [], [['Pan integral', 60]]],
+];
