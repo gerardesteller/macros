@@ -232,3 +232,5 @@ button { font: inherit; color: inherit; }
 .sp-img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; }
 .ing-list { margin: 0 0 8px; padding-left: 18px; font-size: 14px; }
 .notes { white-space: pre-wrap; font: inherit; font-size: 13px; color: var(--muted); margin: 6px 0; }
+.back-btn { font-size: 28px; margin-left: -8px; color: var(--accent); }
+.sheet-head h2 { flex: 1; }

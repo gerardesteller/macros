@@ -97,7 +97,7 @@ export function renderHome(root) {
     if (e.target.closest('#fc-setup')) { shopSettingsSheet(); return; }
     if (e.target.closest('#hm-scan')) { scanLoop(); return; }
     if (e.target.closest('#hm-receipt')) { receiptSheet(); return; }
-    if (e.target.closest('#hm-add')) pickProduct((p) => addToHome(p), 'Añadir a casa');
+    if (e.target.closest('#hm-add')) pickProduct((p, ctx) => addToHome(p, { onBack: ctx?.back }), 'Añadir a casa');
   };
 }
 
@@ -107,7 +107,7 @@ function scanLoop() {
 }
 
 // Formulario para meter un producto en casa.
-export function addToHome(p, { next } = {}) {
+export function addToHome(p, { next, onBack } = {}) {
   const cat = categoryOf(p);
   const base = p.liquid ? 'ml' : 'g';
   let z = cat.zone;
@@ -177,7 +177,7 @@ export function addToHome(p, { next } = {}) {
       if (e.target.closest('#ah-next')) { if (save()) { close(); setTimeout(next, 300); } }
     });
     draw();
-  });
+  }, { onBack });
 }
 
 // Ficha de un artículo de casa: cantidad, mover, congelar, raciones, caducidad.

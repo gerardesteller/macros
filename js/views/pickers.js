@@ -86,15 +86,18 @@ export function pickProduct(onPick, title = 'Elegir producto', initial = '') {
     if (initial) searchOff();
     setTimeout(() => q.focus(), 300);
 
+    // "Volver" desde lo que se abra a continuación: reabre esta búsqueda con el mismo texto.
+    const ctx = { back: () => pickProduct(onPick, title, q.value) };
+    const pick = (prod) => onPick(prod, ctx);
     body.addEventListener('click', (e) => {
       const r = e.target.closest('[data-pid]');
-      if (r) { close(); onPick(state.products.get(r.dataset.pid)); return; }
+      if (r) { close(); pick(state.products.get(r.dataset.pid)); return; }
       const fd = e.target.closest('[data-food]');
       if (fd) {
         const f = foods[Number(fd.dataset.food)];
         const { id, generic, ...rest } = f;
         close();
-        onPick(saveProduct({ ...rest, genericId: id, source: 'generic' }));
+        pick(saveProduct({ ...rest, genericId: id, source: 'generic' }));
         return;
       }
       const o = e.target.closest('[data-off]');
@@ -102,16 +105,16 @@ export function pickProduct(onPick, title = 'Elegir producto', initial = '') {
         const p = offResults[Number(o.dataset.off)];
         close();
         const existing = p.barcode && findProductByBarcode(p.barcode);
-        if (existing) { onPick(existing); return; }
-        if (p.complete) { productForm(p, onPick); return; }
+        if (existing) { pick(existing); return; }
+        if (p.complete) { productForm(p, pick, { onBack: ctx.back }); return; }
         // El buscador no trae los datos nutricionales: se piden al abrir el producto.
         toast('Cargando datos del producto…');
-        lookupBarcode(p.barcode).then((full) => productForm(full || p, onPick, full?.complete ? {} : { note: 'Faltan datos nutricionales: complétalos con la etiqueta o léela con la cámara.' }))
-          .catch(() => productForm(p, onPick, { note: 'Sin conexión: completa los datos con la etiqueta.' }));
+        lookupBarcode(p.barcode).then((full) => productForm(full || p, pick, { onBack: ctx.back, ...(full?.complete ? {} : { note: 'Faltan datos nutricionales: complétalos con la etiqueta o léela con la cámara.' }) }))
+          .catch(() => productForm(p, pick, { onBack: ctx.back, note: 'Sin conexión: completa los datos con la etiqueta.' }));
       }
     });
     $('#pp-scan', body).onclick = () => { close(); scanProduct(onPick); };
-    $('#pp-new', body).onclick = () => { close(); productForm({ name: q.value.trim() }, onPick); };
+    $('#pp-new', body).onclick = () => { close(); productForm({ name: q.value.trim() }, pick, { onBack: ctx.back }); };
   });
 }
 
@@ -151,7 +154,7 @@ export function scanProduct(onPick) {
 }
 
 // Ficha de producto editable. Al guardar llama onSaved(producto).
-export function productForm(p, onSaved, { note = '' } = {}) {
+export function productForm(p, onSaved, { note = '', onBack } = {}) {
   const v = { name: '', brand: '', per100: { kcal: '', p: '', c: '', f: '' }, servingGrams: '', ...p };
   sheet(p.id ? 'Editar producto' : 'Nuevo producto', (body, close) => {
     body.innerHTML = `
@@ -215,13 +218,13 @@ export function productForm(p, onSaved, { note = '' } = {}) {
       close();
       onSaved?.(saved);
     };
-  });
+  }, { onBack });
 }
 
 // Pide la cantidad de un producto en g, ml, cucharadas, raciones…
 // onDone({ qty, unit, grams, deduct, portions, stash }) — grams = cantidad base (g, o ml en bebidas).
 //   deduct: descontar de casa · portions: dividir el paquete en N raciones · stash: {qty, zone} guardar lo que queda
-export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, inventory = true } = {}) {
+export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, inventory = true, onBack } = {}) {
   p = { ...p };
   const units = unitsFor(p);
   let unit = units.includes(p.lastUnit) ? p.lastUnit : units[0];
@@ -333,5 +336,5 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
       setTimeout(() => { inp.focus(); inp.select(); }, 300);
     };
     draw(defQty(unit));
-  });
+  }, { onBack });
 }

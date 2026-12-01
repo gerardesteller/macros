@@ -83,9 +83,10 @@ export function logMeal(meal, slot, factor, extra = {}, { deduct = true } = {}) 
   });
 }
 
-function addProductFlow(p, slot, after) {
+function addProductFlow(p, slot, after, ctx) {
   askAmount(p, (amt) => { logProduct(p, slot, amt); toast(`${p.name} añadido`); after?.(); }, {
-    onEdit: () => productForm(p, (np) => addProductFlow(np, slot, after)),
+    onEdit: () => productForm(p, (np) => addProductFlow(np, slot, after, ctx)),
+    onBack: ctx?.back,
   });
 }
 
@@ -230,7 +231,7 @@ export function openAdd(slot = defaultSlot()) {
       const t = e.target.closest('[data-tab]');
       if (t) { tab = t.dataset.tab; draw(); return; }
       if (e.target.closest('#ad-scan')) { close(); scanProduct((p) => addProductFlow(p, slot)); return; }
-      if (e.target.closest('#ad-search')) { close(); pickProduct((p) => addProductFlow(p, slot), 'Buscar por nombre'); return; }
+      if (e.target.closest('#ad-search')) { close(); pickProduct((p, ctx) => addProductFlow(p, slot, undefined, ctx), 'Buscar por nombre'); return; }
       const pr = e.target.closest('[data-pid]');
       if (pr) { close(); addProductFlow(state.products.get(pr.dataset.pid), slot); return; }
       const mr = e.target.closest('[data-mid]');

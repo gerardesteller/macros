@@ -17,11 +17,11 @@ export function toast(msg) {
 }
 
 // Hoja inferior modal. render(body, close) rellena el contenido.
-export function sheet(title, render, { onClose } = {}) {
+export function sheet(title, render, { onClose, onBack } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'sheet-wrap';
   wrap.innerHTML = `<div class="sheet" role="dialog" aria-label="${esc(title)}">
-    <div class="sheet-head"><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="Cerrar">✕</button></div>
+    <div class="sheet-head">${onBack ? '<button class="icon-btn back-btn" data-back aria-label="Volver">‹</button>' : ''}<h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="Cerrar">✕</button></div>
     <div class="sheet-body"></div></div>`;
   document.body.appendChild(wrap);
   document.body.classList.add('no-scroll');
@@ -34,7 +34,10 @@ export function sheet(title, render, { onClose } = {}) {
     onClose?.();
     setTimeout(() => wrap.remove(), 250);
   };
-  wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
+  wrap.addEventListener('click', (e) => {
+    if (e.target.closest('[data-back]')) { close(); setTimeout(onBack, 50); return; }
+    if (e.target === wrap || e.target.closest('[data-close]')) close();
+  });
   requestAnimationFrame(() => wrap.classList.add('open'));
   render($('.sheet-body', wrap), close);
   return close;
