@@ -1,5 +1,7 @@
 // Perfil: datos personales, meta y objetivos (automáticos o manuales).
-import { state, saveProfile } from '../store.js';
+import { state, saveProfile, dayOf } from '../store.js';
+import { dayTargets } from '../activity.js';
+import { todayStr } from '../calc.js';
 import { GOALS, ACTIVITY, EXPERIENCE, autoTargets, bmr, tdee, bmi, expectedRate } from '../calc.js';
 import { auth, login } from '../fb.js';
 import { esc, $, $$, toast, fmt } from '../ui.js';
@@ -94,36 +96,49 @@ export function renderProfile(root, { onboarding = false } = {}) {
     p.activity = Number($('#pr-act', root).value);
     if (p.manualTargets) $$('[data-t]', root).forEach((i) => (p.manualTargets[i.dataset.t] = Number(i.value) || 0));
   };
+  const clean = () => ({ ...p, age: Number(p.age), height: Number(p.height), weight: Number(p.weight), usualSteps: Number(p.usualSteps) || 7000, checkinHour: Math.min(23, Math.max(0, Number(p.checkinHour) || 20)) });
+  // Fuera del alta inicial, los cambios de meta y cálculo se aplican al momento:
+  // el objetivo del día y el de la semana se recalculan con el perfil guardado.
+  const autosave = (msg) => {
+    if (onboarding || !isReady()) return;
+    saveProfile(clean());
+    const t = dayTargets(clean(), dayOf(todayStr()));
+    toast(`${msg}. Hoy: ${fmt(t.kcal)} kcal · P ${fmt(t.p)} g`);
+  };
   root.oninput = (e) => {
     if (e.target.matches('[data-k]')) { read(); drawTargets(); }
     if (e.target.matches('[data-t]')) read();
   };
   root.onchange = (e) => {
-    if (e.target.id === 'pr-act') { read(); drawTargets(); }
+    if (e.target.id === 'pr-act') { read(); drawTargets(); autosave('Actividad actualizada'); }
+    if (e.target.matches('[data-k]')) autosave('Datos actualizados');
     if (e.target.id === 'pr-manual') {
       read();
       p.manualTargets = e.target.checked ? { ...baseTargets() } : null;
       drawTargets();
+      autosave(p.manualTargets ? 'Objetivo manual' : 'Objetivo automático');
     }
+    if (e.target.matches('[data-t]') && p.manualTargets) autosave('Objetivo manual');
   };
   root.onclick = (e) => {
     const md = e.target.closest('[data-mode]');
-    if (md) { read(); p.activityMode = md.dataset.mode; draw(); return; }
+    if (md) { read(); p.activityMode = md.dataset.mode; draw(); autosave('Cálculo de actividad cambiado'); return; }
     const s = e.target.closest('[data-sex]');
-    if (s) { read(); p.sex = s.dataset.sex; draw(); return; }
+    if (s) { read(); p.sex = s.dataset.sex; draw(); autosave('Datos actualizados'); return; }
     const ex = e.target.closest('[data-exp]');
-    if (ex) { read(); p.experience = ex.dataset.exp; draw(); return; }
+    if (ex) { read(); p.experience = ex.dataset.exp; draw(); autosave('Objetivo actualizado'); return; }
     const g = e.target.closest('[data-goal]');
     if (g) {
       read();
       p.goal = g.dataset.goal;
       if (p.manualTargets && confirm('¿Recalcular los objetivos para la nueva meta?')) p.manualTargets = null;
       draw();
+      autosave(`Meta: ${GOALS[p.goal].label}`);
       return;
     }
     if (e.target.closest('#pr-save')) {
       read();
-      saveProfile({ ...p, age: Number(p.age), height: Number(p.height), weight: Number(p.weight), usualSteps: Number(p.usualSteps) || 7000, checkinHour: Math.min(23, Math.max(0, Number(p.checkinHour) || 20)) });
+      saveProfile(clean());
       toast('Guardado');
       if (onboarding) location.hash = '#/hoy';
       return;

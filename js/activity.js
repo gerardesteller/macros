@@ -1,5 +1,5 @@
 // Actividad diaria, objetivo del día y balance semanal.
-import { minKcal, autoTargets, addDays, sumMacros } from './calc.js';
+import { minKcal, autoTargets, addDays, sumMacros, bmr, goalKcal, splitMacros } from './calc.js';
 
 // MET aproximados (Compendium of Physical Activities).
 export const WORKOUTS = {
@@ -52,16 +52,25 @@ export function dayTargets(profile, day = {}, adjust = null) {
     sk = stepsKcal(steps, profile.weight);
     wk = countedWorkouts(day).reduce((a, w) => a + workoutKcal(w, profile.weight), 0);
   }
-  // Las calorías de la actividad se ajustan con la misma proporción que el objetivo
-  // (p. ej. en definición se come algo menos de lo que se gasta).
-  const ratio = profile.manualTargets || !base.maint ? 1 : base.kcal / base.maint;
-  const extra = Math.round((sk + wk) * Math.max(0, ratio));
-  const t = {
-    kcal: base.kcal + extra,
-    p: base.p,
-    c: Math.round(base.c + (extra * 0.85) / 4),
-    f: Math.round(base.f + (extra * 0.15) / 9),
-  };
+  let t, extra;
+  if (daily && !profile.manualTargets) {
+    // Mantenimiento real del día (sedentario + pasos + entrenos) y, sobre él, el modelo del objetivo,
+    // con sus topes de déficit y mínimos de seguridad.
+    const maint = bmr(profile) * 1.2 + sk + wk;
+    const kcal = Math.round(goalKcal(profile, maint));
+    const m = splitMacros(profile, kcal);
+    t = { kcal, p: m.p, c: m.c, f: m.f };
+    extra = kcal - base.kcal;
+  } else {
+    // Objetivo manual (o modo fijo): la actividad del día se suma tal cual, sobre todo a carbohidratos.
+    extra = sk + wk;
+    t = {
+      kcal: base.kcal + extra,
+      p: base.p,
+      c: Math.round(base.c + (extra * 0.85) / 4),
+      f: Math.round(base.f + (extra * 0.15) / 9),
+    };
+  }
   if (adjust) {
     t.kcal += adjust.kcal; t.p += adjust.p; t.c += adjust.c; t.f += adjust.f;
     const floor = Math.round(minKcal(profile));
