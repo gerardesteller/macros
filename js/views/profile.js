@@ -23,6 +23,7 @@ export function renderProfile(root, { onboarding = false } = {}) {
           <div class="grid4">
             ${[['kcal', 'kcal'], ['p', 'Proteína g'], ['c', 'Carbos g'], ['f', 'Grasa g']].map(([k, l]) => `<label class="field"><span>${l}</span><input class="input" data-t="${k}" inputmode="numeric" value="${esc(t[k])}" ${manual ? '' : 'readonly'}></label>`).join('')}
           </div>
+          ${p.activityMode === 'diario' ? (() => { const d = dayTargets({ ...p, age: Number(p.age), height: Number(p.height), weight: Number(p.weight) }, dayOf(todayStr())); return `<p class="today-t"><b>Hoy, con tu actividad:</b> ${fmt(d.kcal)} kcal · P ${fmt(d.p)} · C ${fmt(d.c)} · G ${fmt(d.f)} g</p>`; })() : ''}
           ${!manual && auto.warnings?.length ? `<p class="note">${auto.warnings.map(esc).join(' ')}</p>` : ''}
           ${bmi(p) >= 30 && !manual ? `<p class="muted small">IMC ${fmt(bmi(p), 1)}: la proteína se calcula sobre un peso de referencia de ${fmt(25 * (p.height / 100) ** 2)} kg para no inflarla.</p>` : ''}
           <label class="switch"><input type="checkbox" id="pr-manual" ${manual ? 'checked' : ''}> Ajustar a mano</label>`
@@ -131,7 +132,10 @@ export function renderProfile(root, { onboarding = false } = {}) {
     if (g) {
       read();
       p.goal = g.dataset.goal;
-      if (p.manualTargets && confirm('¿Recalcular los objetivos para la nueva meta?')) p.manualTargets = null;
+      if (p.manualTargets) {
+        if (confirm('Tienes el objetivo ajustado a mano. ¿Recalcularlo con la nueva meta?')) p.manualTargets = null;
+        else toast('Meta cambiada, pero mantienes tu objetivo manual');
+      }
       draw();
       autosave(`Meta: ${GOALS[p.goal].label}`);
       return;

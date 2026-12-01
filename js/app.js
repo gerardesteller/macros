@@ -111,14 +111,19 @@ $('#nav-scan').onclick = () => {
 };
 
 // Service worker: offline + instalación. Recarga cuando hay versión nueva.
+// Service worker: offline + instalación. Si hay versión nueva, se aplica sola recargando.
 if ('serviceWorker' in navigator) {
+  let current = navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // La primera vez solo toma el control; los cambios siguientes son versiones nuevas.
+    if (!current) { current = navigator.serviceWorker.controller; return; }
+    if (reloaded) return;
+    reloaded = true;
+    location.reload();
+  });
   navigator.serviceWorker.register('./sw.js').then((reg) => {
-    reg.addEventListener('updatefound', () => {
-      const w = reg.installing;
-      w?.addEventListener('statechange', () => {
-        if (w.state === 'installed' && navigator.serviceWorker.controller) toast('Nueva versión: se aplicará al reabrir la app');
-      });
-    });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
   }).catch(() => {});
 }
 
