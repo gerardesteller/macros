@@ -203,3 +203,8 @@ button { font: inherit; color: inherit; }
 .slot-actions .add-line { border-top: 0; width: auto; flex: 1; }
 .save-rec { font-size: 13px; padding: 10px 2px 2px; white-space: nowrap; }
 .ing-check { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+.goal { gap: 3px; }
+.goal-desc { font-size: 14px; }
+.goal b { font-weight: 600; }
+.exp { margin: -2px 0 10px; }
+.exp .seg-btn { font-size: 12px; }

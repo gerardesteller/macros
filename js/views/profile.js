@@ -1,13 +1,13 @@
 // Perfil: datos personales, meta y objetivos (automáticos o manuales).
 import { state, saveProfile } from '../store.js';
-import { GOALS, ACTIVITY, autoTargets, bmr, tdee } from '../calc.js';
+import { GOALS, ACTIVITY, EXPERIENCE, autoTargets, bmr, tdee, bmi, expectedRate } from '../calc.js';
 import { auth, login } from '../fb.js';
 import { esc, $, $$, toast, fmt } from '../ui.js';
 
 export function renderProfile(root, { onboarding = false } = {}) {
   const p = {
     sex: 'hombre', age: '', height: '', weight: '', activity: 1.375, goal: 'recomposicion', manualTargets: null,
-    activityMode: 'diario', usualSteps: 7000, checkinHour: 20,
+    activityMode: 'diario', usualSteps: 7000, checkinHour: 20, experience: 'intermedio',
     ...(state.profile || {}),
   };
   const isReady = () => p.age > 0 && p.height > 0 && p.weight > 0;
@@ -21,6 +21,8 @@ export function renderProfile(root, { onboarding = false } = {}) {
           <div class="grid4">
             ${[['kcal', 'kcal'], ['p', 'Proteína g'], ['c', 'Carbos g'], ['f', 'Grasa g']].map(([k, l]) => `<label class="field"><span>${l}</span><input class="input" data-t="${k}" inputmode="numeric" value="${esc(t[k])}" ${manual ? '' : 'readonly'}></label>`).join('')}
           </div>
+          ${!manual && auto.warnings?.length ? `<p class="note">${auto.warnings.map(esc).join(' ')}</p>` : ''}
+          ${bmi(p) >= 30 && !manual ? `<p class="muted small">IMC ${fmt(bmi(p), 1)}: la proteína se calcula sobre un peso de referencia de ${fmt(25 * (p.height / 100) ** 2)} kg para no inflarla.</p>` : ''}
           <label class="switch"><input type="checkbox" id="pr-manual" ${manual ? 'checked' : ''}> Ajustar a mano</label>`
         : '<p class="muted">Rellena edad, altura y peso para calcularlo.</p>'}`;
   };
@@ -51,8 +53,20 @@ export function renderProfile(root, { onboarding = false } = {}) {
       </section>
       <h3 class="sec pad-x">Meta</h3>
       <section class="card">
-        ${Object.entries(GOALS).map(([k, g]) => `<button class="goal ${p.goal === k ? 'on' : ''}" data-goal="${k}"><b>${g.label}</b>
-          <span class="muted small">${g.kcalPct === 0 ? 'Calorías de mantenimiento' : `${g.kcalPct > 0 ? '+' : ''}${Math.round(g.kcalPct * 100)} % kcal`} · proteína ${fmt(g.proteinPerKg, 1)} g/kg</span></button>`).join('')}
+        ${Object.entries(GOALS).map(([k, g]) => {
+          const on = p.goal === k;
+          const rate = p.weight > 0 ? expectedRate({ ...p, goal: k }) : null;
+          const kg = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v), 2)}`;
+          return `<button class="goal ${on ? 'on' : ''}" data-goal="${k}"><b>${g.label}</b>
+            <span class="goal-desc">${g.desc}</span>
+            ${on ? `<span class="muted small"><b>Para quién:</b> ${g.who}</span>
+              <span class="muted small"><b>Calorías:</b> ${g.rule}. <b>Proteína:</b> ${fmt(g.protein, 1)} g/kg${k === 'adelgazar' ? ' (sobre el peso ajustado si el IMC es 30 o más)' : ''}. <b>Grasa:</b> ${Math.round(g.fatPct * 100)} % de las kcal. <b>Carbohidratos:</b> el resto.</span>
+              ${rate ? `<span class="muted small"><b>Ritmo esperado:</b> ${kg(rate[0])} a ${kg(rate[1])} kg por semana (${fmt(g.ritmo[0], 2)} a ${fmt(g.ritmo[1], 2)} % de tu peso).</span>` : ''}` : ''}
+          </button>
+          ${on && k === 'volumen' ? `<div class="exp"><span class="muted small">Experiencia entrenando</span>
+            <div class="seg">${Object.entries(EXPERIENCE).map(([e, x]) => `<button class="seg-btn ${p.experience === e ? 'on' : ''}" data-exp="${e}">${e[0].toUpperCase() + e.slice(1)}<br><span class="small">+${Math.round(x * 100)} %</span></button>`).join('')}</div></div>` : ''}`;
+        }).join('')}
+        <p class="muted small">Todos los objetivos parten de tu mantenimiento y nunca bajan del metabolismo basal ni de ${p.sex === 'mujer' ? '1.200' : '1.500'} kcal. La grasa nunca baja de 0,6 g por kg.</p>
       </section>
       <h3 class="sec pad-x">Objetivo diario</h3>
       <section class="card" id="pr-targets">${targetsHtml()}      </section>
@@ -97,6 +111,8 @@ export function renderProfile(root, { onboarding = false } = {}) {
     if (md) { read(); p.activityMode = md.dataset.mode; draw(); return; }
     const s = e.target.closest('[data-sex]');
     if (s) { read(); p.sex = s.dataset.sex; draw(); return; }
+    const ex = e.target.closest('[data-exp]');
+    if (ex) { read(); p.experience = ex.dataset.exp; draw(); return; }
     const g = e.target.closest('[data-goal]');
     if (g) {
       read();

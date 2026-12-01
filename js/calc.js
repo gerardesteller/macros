@@ -1,17 +1,53 @@
 // Cálculos de objetivos y macros. Sin dependencias, para poder probarlos.
 
+// Modelos de cálculo (especificación "Cálculo de calorías y macros", proyecto Comida).
+// ritmo = % del peso por semana esperado [mín, máx]
 export const GOALS = {
-  volumen:       { label: 'Volumen (ganar masa)',             kcalPct: 0.12,  proteinPerKg: 1.8, fatPct: 0.25 },
-  recomposicion: { label: 'Recomposición (músculo y definido)', kcalPct: 0,   proteinPerKg: 2.2, fatPct: 0.25 },
-  definicion:    { label: 'Definición',                        kcalPct: -0.15, proteinPerKg: 2.2, fatPct: 0.25 },
-  adelgazar:     { label: 'Adelgazar',                         kcalPct: -0.20, proteinPerKg: 2.0, fatPct: 0.27 },
+  volumen: {
+    label: 'Volumen',
+    desc: 'Ganar la máxima masa muscular posible aceptando una ganancia moderada de grasa.',
+    who: 'Quieres crecer y no te importa hacer una definición después.',
+    rule: 'Mantenimiento +10 % (principiante +15 %, avanzado +5 %)',
+    protein: 1.8, fatPct: 0.25, ritmo: [0.25, 0.5],
+  },
+  definicion: {
+    label: 'Definición',
+    desc: 'Perder grasa conservando el músculo para que se marque más.',
+    who: 'Ya entrenas y estás relativamente delgado.',
+    rule: 'Mantenimiento −20 %, con un déficit máximo de 500 kcal',
+    protein: 2.2, fatPct: 0.25, ritmo: [-1, -0.5],
+  },
+  recomposicion: {
+    label: 'Recomposición',
+    desc: 'Perder grasa y ganar músculo a la vez; el cambio se ve en el espejo y las medidas, no en la báscula.',
+    who: 'Principiantes, personas que vuelven a entrenar o con algo de grasa de sobra.',
+    rule: 'Mantenimiento −10 %, con un déficit máximo de 300 kcal',
+    protein: 2.3, fatPct: 0.25, ritmo: [-0.25, 0],
+  },
+  musculo_sin_grasa: {
+    label: 'Ganar músculo sin ganar grasa',
+    desc: 'Ganar músculo despacio manteniendo tu nivel de grasa actual.',
+    who: 'Estás contento con tu nivel de grasa y no quieres ni volumen ni definición.',
+    rule: 'Mantenimiento +3 %',
+    protein: 2.0, fatPct: 0.25, ritmo: [0, 0.25],
+  },
+  adelgazar: {
+    label: 'Adelgazar',
+    desc: 'Bajar de peso, sobre todo grasa; la báscula es la prioridad.',
+    who: 'Partes con más grasa corporal y tu meta principal es perder peso.',
+    rule: 'Mantenimiento −25 %, con un déficit máximo de 750 kcal (1.000 si el IMC es 30 o más)',
+    protein: 1.8, fatPct: 0.30, ritmo: [-1, -0.5],
+  },
 };
+
+export const EXPERIENCE = { principiante: 0.15, intermedio: 0.10, avanzado: 0.05 };
 
 export const ACTIVITY = {
   1.2:   'Sedentario (oficina, poco movimiento)',
   1.375: 'Ligero (1–3 entrenos/semana)',
   1.55:  'Moderado (3–5 entrenos/semana)',
   1.725: 'Alto (6–7 entrenos/semana)',
+  1.9:   'Muy alto (trabajo físico + entreno)',
 };
 
 // Mifflin-St Jeor
@@ -24,14 +60,54 @@ export function tdee(profile) {
   return bmr(profile) * Number(profile.activity || 1.2);
 }
 
+export const bmi = (p) => p.weight / (p.height / 100) ** 2;
+
+// Mínimo de seguridad: nunca por debajo del basal ni de 1.500 (hombre) / 1.200 (mujer) kcal.
+export const minKcal = (p) => Math.max(bmr(p), p.sex === 'mujer' ? 1200 : 1500);
+
+// Calorías del objetivo a partir de un mantenimiento dado.
+export function goalKcal(profile, maint) {
+  const goal = profile.goal in GOALS ? profile.goal : 'recomposicion';
+  let k;
+  switch (goal) {
+    case 'volumen': k = maint * (1 + (EXPERIENCE[profile.experience] ?? EXPERIENCE.intermedio)); break;
+    case 'definicion': k = maint - Math.min(maint * 0.2, 500); break;
+    case 'recomposicion': k = maint - Math.min(maint * 0.1, 300); break;
+    case 'musculo_sin_grasa': k = maint * 1.03; break;
+    case 'adelgazar': k = maint - Math.min(maint * 0.25, bmi(profile) >= 30 ? 1000 : 750); break;
+  }
+  return Math.max(k, minKcal(profile));
+}
+
+// Reparto: proteína → grasa → carbohidratos (resto). Devuelve también avisos.
+export function splitMacros(profile, kcal) {
+  const goal = GOALS[profile.goal] || GOALS.recomposicion;
+  const ref = bmi(profile) >= 30 ? 25 * (profile.height / 100) ** 2 : profile.weight;
+  const p = goal.protein * ref;
+  const fMin = 0.6 * profile.weight;
+  let f = Math.max((kcal * goal.fatPct) / 9, fMin);
+  let c = (kcal - p * 4 - f * 9) / 4;
+  const warnings = [];
+  if (c < 0) {
+    f = Math.max(fMin, (kcal - p * 4) / 9);
+    c = Math.max(0, (kcal - p * 4 - f * 9) / 4);
+    warnings.push('Calorías muy bajas: carbohidratos al mínimo.');
+  }
+  return { p: Math.round(p), c: Math.round(c), f: Math.round(f), warnings, refWeight: ref };
+}
+
 // Objetivos diarios automáticos según la meta.
 export function autoTargets(profile) {
-  const goal = GOALS[profile.goal] || GOALS.recomposicion;
-  const kcal = Math.round(tdee(profile) * (1 + goal.kcalPct));
-  const p = Math.round(goal.proteinPerKg * profile.weight);
-  const f = Math.round((kcal * goal.fatPct) / 9);
-  const c = Math.max(0, Math.round((kcal - p * 4 - f * 9) / 4));
-  return { kcal, p, c, f };
+  const maint = tdee(profile);
+  const kcal = Math.round(goalKcal(profile, maint));
+  const m = splitMacros(profile, kcal);
+  return { kcal, p: m.p, c: m.c, f: m.f, maint: Math.round(maint), warnings: m.warnings };
+}
+
+// Ritmo esperado en kg/semana con el peso actual.
+export function expectedRate(profile) {
+  const g = GOALS[profile.goal] || GOALS.recomposicion;
+  return g.ritmo.map((pct) => Math.round(profile.weight * pct) / 100);
 }
 
 // Objetivos efectivos: los manuales mandan si existen.

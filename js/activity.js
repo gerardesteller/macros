@@ -1,5 +1,5 @@
 // Actividad diaria, objetivo del día y balance semanal.
-import { GOALS, bmr, autoTargets, addDays, sumMacros } from './calc.js';
+import { minKcal, autoTargets, addDays, sumMacros } from './calc.js';
 
 // MET aproximados (Compendium of Physical Activities).
 export const WORKOUTS = {
@@ -42,7 +42,6 @@ export const isDaily = (profile) => (profile.activityMode || 'diario') === 'diar
 // Objetivo de un día. adjust = ajuste semanal {kcal, p, c, f}.
 export function dayTargets(profile, day = {}, adjust = null) {
   if (!profile || !profile.weight) return null;
-  const goal = GOALS[profile.goal] || GOALS.recomposicion;
   const daily = isDaily(profile);
   const base = profile.manualTargets
     ? { ...profile.manualTargets }
@@ -53,7 +52,10 @@ export function dayTargets(profile, day = {}, adjust = null) {
     sk = stepsKcal(steps, profile.weight);
     wk = countedWorkouts(day).reduce((a, w) => a + workoutKcal(w, profile.weight), 0);
   }
-  const extra = Math.round((sk + wk) * (1 + goal.kcalPct));
+  // Las calorías de la actividad se ajustan con la misma proporción que el objetivo
+  // (p. ej. en definición se come algo menos de lo que se gasta).
+  const ratio = profile.manualTargets || !base.maint ? 1 : base.kcal / base.maint;
+  const extra = Math.round((sk + wk) * Math.max(0, ratio));
   const t = {
     kcal: base.kcal + extra,
     p: base.p,
@@ -62,7 +64,7 @@ export function dayTargets(profile, day = {}, adjust = null) {
   };
   if (adjust) {
     t.kcal += adjust.kcal; t.p += adjust.p; t.c += adjust.c; t.f += adjust.f;
-    const floor = Math.round(bmr(profile));
+    const floor = Math.round(minKcal(profile));
     if (t.kcal < floor) {
       const diff = floor - t.kcal;
       t.kcal = floor;
