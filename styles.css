@@ -199,3 +199,7 @@ button { font: inherit; color: inherit; }
 .fake-search { text-align: left; color: var(--muted); cursor: pointer; flex: 1; }
 .help { margin: -4px 0 10px; }
 .span3 { grid-column: 1 / -1; margin: 0; }
+.slot-actions { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); }
+.slot-actions .add-line { border-top: 0; width: auto; flex: 1; }
+.save-rec { font-size: 13px; padding: 10px 2px 2px; white-space: nowrap; }
+.ing-check { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }

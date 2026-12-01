@@ -6,6 +6,7 @@ import { esc, $, ring, bar, fmt, macroLine, sheet, toast } from '../ui.js';
 import { openAdd, SLOTS, deductItems } from './add.js';
 import { expiringSoon, invItemSheet, invLabel } from './home.js';
 import { entryLabel, UNITS } from '../units.js';
+import { saveAsRecipeSheet, editEntryIngredients } from './entrytools.js';
 
 function dateLabel(d) {
   const t = todayStr();
@@ -54,7 +55,8 @@ export function renderToday(root) {
             <div class="row-main"><div class="row-title">${esc(e.name)}</div>
             ${e.groupName ? `<div class="row-sub group">${esc(e.groupName)}</div>` : ''}<div class="row-sub">${entryLabel(e) || (e.unit === 'ración' ? `${fmt(e.amount, 2)} ración${e.amount === 1 ? '' : 'es'}` : `×${fmt(e.amount, 2)}`)} · ${macroLine(e.macros)}</div></div>
           </button>`).join('')}
-        <button class="add-line" data-add="${k}">+ Añadir a ${label.toLowerCase()}</button>
+        <div class="slot-actions"><button class="add-line" data-add="${k}">+ Añadir a ${label.toLowerCase()}</button>
+        ${list.some((e) => (e.items || []).length) ? `<button class="link save-rec" data-saverec="${k}">Guardar como receta</button>` : ''}</div>
       </section>`;
     }).join('')}
     ${weekCard(wb)}
@@ -63,6 +65,7 @@ export function renderToday(root) {
   $('#td-prev', root).onclick = () => setDate(addDays(state.date, -1));
   $('#td-next', root).onclick = () => setDate(addDays(state.date, 1));
   root.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => openAdd(b.dataset.add)));
+  root.querySelectorAll('[data-saverec]').forEach((b) => (b.onclick = () => saveAsRecipeSheet(state.diary.filter((e) => e.slot === b.dataset.saverec))));
   root.querySelectorAll('[data-inv]').forEach((b) => (b.onclick = () => invItemSheet(state.inventory.get(b.dataset.inv))));
   root.querySelectorAll('[data-eid]').forEach((b) => (b.onclick = () => editEntry(state.diary.find((e) => e.id === b.dataset.eid))));
   const on = (id, fn) => { const el = $(id, root); if (el) el.onclick = fn; };
@@ -92,6 +95,7 @@ function editEntry(e) {
       <p class="macro-preview" id="ee-prev">${macroLine(e.macros)}</p>
       <label class="field"><span>Comida del día</span><select class="input" id="ee-slot">${Object.entries(SLOTS).map(([k, v]) => `<option value="${k}" ${k === e.slot ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <button class="btn primary full" id="ee-save">Guardar</button>
+      ${(e.items || []).length ? `<button class="btn full" id="ee-ing">${e.kind === 'meal' ? 'Cambiar ingredientes (solo hoy)' : 'Ver ingredientes'}</button>` : ''}
       <button class="btn full" id="ee-copy">Copiar a mañana</button>
       <button class="btn danger full" id="ee-del">Eliminar</button>
       ${(e.deducted || []).length ? '<p class="muted small center">Al eliminarla, lo descontado vuelve a casa.</p>' : ''}`;
@@ -113,6 +117,8 @@ function editEntry(e) {
       updateEntry({ ...e, amount: a, macros, items, deducted, slot: $('#ee-slot', body).value });
       close();
     };
+    const ing = $('#ee-ing', body);
+    if (ing) ing.onclick = () => { close(); editEntryIngredients(e); };
     $('#ee-copy', body).onclick = () => {
       const { id, createdAt, updatedAt, deducted, ...rest } = e;
       addEntry({ ...rest, date: addDays(e.date, 1), deducted: [] });
