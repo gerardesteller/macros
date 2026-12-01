@@ -53,7 +53,7 @@ export function logProduct(p, slot, amt, extra = {}) {
   if (amt.stash) {
     const now = Date.now();
     saveInv({
-      productId: p.id, name: p.name, zone: amt.stash.zone, qty: amt.stash.qty, initialQty: amt.stash.qty + amt.grams,
+      productId: p.id, name: p.name, zone: amt.stash.zone, qty: amt.stash.qty, initialQty: amt.stash.bought || amt.stash.qty + amt.grams,
       purchasedAt: now, openedAt: now, expiresAt: expiryFor(p, { zone: amt.stash.zone, opened: true }),
     });
   }

@@ -95,13 +95,15 @@ export function addToHome(p, { next } = {}) {
       body.innerHTML = `
         <div class="seg">${Object.entries(ZONES).map(([k, v]) => `<button class="seg-btn ${k === z ? 'on' : ''}" data-z="${k}">${v}</button>`).join('')}</div>
         <div class="grid2">
-          <label class="field"><span>Cantidad</span><input class="input" id="ah-q" inputmode="decimal" value="${esc($('#ah-q', body)?.value ?? (p.packageQty || ''))}" placeholder="${p.servingGrams ? '6' : '650'}"></label>
+          <label class="field"><span>Cantidad comprada</span><input class="input" id="ah-q" inputmode="decimal" value="${esc($('#ah-q', body)?.value ?? (p.packageQty ? 1 : ''))}" placeholder="${p.servingGrams ? '6' : '650'}"></label>
           <label class="field"><span>Unidad</span><select class="input" id="ah-u">
-            <option value="base" ${p.packageQty ? 'selected' : ''}>${base}</option>
+            ${p.packageQty ? `<option value="paq" selected>paquetes (${fmt(p.packageQty)} ${base})</option>` : ''}
+            <option value="base">${base}</option>
             <option value="uds" ${p.servingGrams && !p.packageQty ? 'selected' : ''}>unidades${p.servingGrams ? ` (${fmt(p.servingGrams)} ${base})` : ''}</option>
           </select></label>
         </div>
-        ${p.packageQty ? `<p class="muted small help">Según el producto, el paquete trae <b>${fmt(p.packageQty)} ${base}</b>${p.packageCount && p.servingGrams ? ` (${p.packageCount} × ${fmt(p.servingGrams)} ${base})` : ''}. Comprueba que coincide con tu compra; si has comprado varios, multiplícalo.</p>` : ''}
+        <p class="muted small center" id="ah-total"></p>
+        ${p.packageQty ? `<p class="muted small help">Según el producto, el paquete trae <b>${fmt(p.packageQty)} ${base}</b>${p.packageCount && p.servingGrams ? ` (${p.packageCount} × ${fmt(p.servingGrams)} ${base})` : ''}. Comprueba que coincide con tu envase; si has comprado varios, pon cuántos paquetes.</p>` : ''}
         <label class="field" id="ah-per-f" ${p.servingGrams ? 'hidden' : ''}><span>Peso de cada unidad (${base})</span><input class="input" id="ah-per" inputmode="decimal"></label>
         <label class="field"><span>Caduca (${esc(cat.label.toLowerCase())}: fecha estimada, cámbiala si quieres)</span>
           <input class="input" type="date" id="ah-exp" value="${new Date(exp).toISOString().slice(0, 10)}"></label>
@@ -109,21 +111,30 @@ export function addToHome(p, { next } = {}) {
         ${z === 'congelador' && !canFreeze(p) ? '<p class="note">Este tipo de alimento no se suele congelar bien.</p>' : ''}
         <button class="btn primary full" id="ah-ok">Guardar</button>
         ${next ? '<button class="btn full" id="ah-next">Guardar y escanear otro</button>' : ''}`;
-      const syncUnit = () => { $('#ah-per-f', body).hidden = !($('#ah-u', body).value === 'uds' && !p.servingGrams); };
+      const syncUnit = () => {
+        $('#ah-per-f', body).hidden = !($('#ah-u', body).value === 'uds' && !p.servingGrams);
+        const q = Number($('#ah-q', body).value.replace(',', '.')) || 0;
+        const u = $('#ah-u', body).value;
+        const tot = u === 'paq' ? q * p.packageQty : u === 'uds' ? q * (p.servingGrams || Number($('#ah-per', body).value.replace(',', '.')) || 0) : q;
+        $('#ah-total', body).textContent = u !== 'base' && tot > 0 ? `= ${fmt(tot)} ${base} en total` : '';
+      };
       $('#ah-u', body).onchange = syncUnit;
+      $('#ah-q', body).oninput = syncUnit;
+      $('#ah-per', body).oninput = syncUnit;
       syncUnit();
     };
     const save = () => {
       const q = Number($('#ah-q', body).value.replace(',', '.')) || 0;
       if (!(q > 0)) { toast('Indica la cantidad'); return false; }
-      const byUnits = $('#ah-u', body).value === 'uds';
+      const unitSel = $('#ah-u', body).value;
+      const byUnits = unitSel === 'uds';
       let per = p.servingGrams;
       if (byUnits && !per) {
         per = Number($('#ah-per', body).value.replace(',', '.')) || 0;
         if (!(per > 0)) { toast('Indica el peso de cada unidad'); return false; }
         saveProduct({ ...p, servingGrams: per });
       }
-      const qty = byUnits ? q * per : q;
+      const qty = unitSel === 'paq' ? q * p.packageQty : byUnits ? q * per : q;
       const por = parseInt($('#ah-por', body).value, 10) || 0;
       const expStr = $('#ah-exp', body).value;
       const now = Date.now();

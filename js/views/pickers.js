@@ -198,7 +198,7 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
   const first = inv[0];
   const firstUse = first && !first.openedAt && !first.portionSize;
   const base = p.liquid ? 'ml' : 'g';
-  const ex = { deduct: true, portions: '', stash: false, stashQty: p.packageQty ? '' : '', stashUnit: base, stashZone: categoryOf(p).zone === 'congelador' ? 'nevera' : categoryOf(p).zone };
+  const ex = { deduct: true, portions: '', stash: false, stashQty: p.packageQty ? '1' : '', stashUnit: p.packageQty ? 'paq' : base, stashZone: categoryOf(p).zone === 'congelador' ? 'nevera' : categoryOf(p).zone };
   sheet(p.name, (body, close) => {
     const draw = (qty) => {
       const isBase = unit === 'g' || unit === 'ml';
@@ -221,15 +221,16 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
               ${ex.portions > 0 ? `<p class="muted small">${fmt(first.qty)} ${base} ÷ ${ex.portions} = <b>${fmt(first.qty / ex.portions)} ${base} por ración</b></p>` : ''}` : ''}
           </div>` : `
           <div class="inv-box">
-            <label class="switch"><input type="checkbox" id="am-stash" ${ex.stash ? 'checked' : ''}> Guardar en casa lo que queda</label>
+            <label class="switch"><input type="checkbox" id="am-stash" ${ex.stash ? 'checked' : ''}> Es de una compra nueva: guardar el resto en casa</label>
             ${ex.stash ? `<div class="grid3 stash">
-              ${p.packageQty ? `<p class="muted small help span3">Paquete de ${fmt(p.packageQty)} ${base} menos lo que comes ahora. Corrígelo si no es así.</p>` : ''}
-              <label class="field"><span>Queda</span><input class="input" id="am-sq" inputmode="decimal" value="${esc(ex.stashQty)}" placeholder="0"></label>
+              <label class="field"><span>Has comprado</span><input class="input" id="am-sq" inputmode="text" value="${esc(ex.stashQty)}" placeholder="0"></label>
               <label class="field"><span>Unidad</span><select class="input" id="am-su">
+                ${p.packageQty ? `<option value="paq" ${ex.stashUnit === 'paq' ? 'selected' : ''}>paquetes (${fmt(p.packageQty)} ${base})</option>` : ''}
                 <option value="${base}" ${ex.stashUnit === base ? 'selected' : ''}>${base}</option>
                 ${p.servingGrams ? `<option value="uds" ${ex.stashUnit === 'uds' ? 'selected' : ''}>unidades (${fmt(p.servingGrams)} ${base})</option>` : ''}
               </select></label>
               <label class="field"><span>Dónde</span><select class="input" id="am-sz">${Object.entries(ZONES).map(([k, v]) => `<option value="${k}" ${k === ex.stashZone ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+              <p class="muted small help span3" id="am-left"></p>
             </div>` : ''}
           </div>`) : ''}
         <div class="row-actions">
@@ -239,23 +240,28 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
         <button class="btn primary full" id="am-ok">${esc(confirmLabel)}</button>`;
       const inp = $('#am-q', body);
       const read = () => parseQty(inp.value);
+      const boughtBase = () => {
+        const sq = $('#am-sq', body) ? parseQty($('#am-sq', body).value) : parseQty(ex.stashQty);
+        const su = $('#am-su', body) ? $('#am-su', body).value : ex.stashUnit;
+        return su === 'paq' ? sq * (p.packageQty || 0) : su === 'uds' ? sq * (p.servingGrams || 0) : sq;
+      };
       const prev = () => {
         const g = toBase(p, read(), unit);
         const isB = unit === 'g' || unit === 'ml';
         $('#am-eq', body).textContent = isB ? '' : `≈ ${fmt(g)} ${base}${!p.liquid && !p.tbspGrams && unit !== 'racion' ? ' (estimado)' : ''}`;
         $('#am-prev', body).textContent = macroLine(macrosFor(p.per100, g));
+        const left = $('#am-left', body);
+        if (left) {
+          const b = boughtBase();
+          left.innerHTML = b > 0
+            ? `Compra: ${fmt(b)} ${base} − lo que comes ahora (${fmt(g)} ${base}) = <b>quedan ${fmt(Math.max(0, b - g))} ${base} en casa</b>`
+            : 'Indica cuánto has comprado.';
+        }
       };
       const sync = () => {
         if ($('#am-deduct', body)) ex.deduct = $('#am-deduct', body).checked;
         if ($('#am-portions', body)) ex.portions = Math.max(0, parseInt($('#am-portions', body).value, 10) || 0) || '';
-        if ($('#am-stash', body)) {
-          const was = ex.stash;
-          ex.stash = $('#am-stash', body).checked;
-          if (ex.stash && !was && !ex.stashQty && p.packageQty) {
-            const eaten = toBase(p, parseQty($('#am-q', body).value), unit);
-            ex.stashQty = String(Math.max(0, Math.round(p.packageQty - eaten)));
-          }
-        }
+        if ($('#am-stash', body)) ex.stash = $('#am-stash', body).checked;
         if ($('#am-sq', body)) ex.stashQty = $('#am-sq', body).value;
         if ($('#am-su', body)) ex.stashUnit = $('#am-su', body).value;
         if ($('#am-sz', body)) ex.stashZone = $('#am-sz', body).value;
@@ -272,20 +278,23 @@ export function askAmount(p, onDone, { confirmLabel = 'Añadir', onEdit, invento
       });
       const st = $('#am-stash', body);
       if (st) st.addEventListener('change', () => { sync(); draw(read()); });
+      ['#am-sq', '#am-su'].forEach((id) => { const el = $(id, body); if (el) el.addEventListener(id === '#am-sq' ? 'input' : 'change', prev); });
+      prev();
       $('#am-fav', body).onclick = (e) => { toggleFav('product', p.id); p.fav = !p.fav; e.target.textContent = p.fav ? '★ Favorito' : '☆ Favorito'; };
       if (onEdit) $('#am-edit', body).onclick = () => { close(); onEdit(); };
       $('#am-ok', body).onclick = () => {
         sync();
         const q = read();
         if (!(q > 0)) { toast('Indica la cantidad'); return; }
-        const sq = Number(String(ex.stashQty).replace(',', '.')) || 0;
+        const left = Math.round((boughtBase() - toBase(p, q, unit)) * 10) / 10;
+        if (!have && ex.stash && !(boughtBase() > 0)) { toast('Indica cuánto has comprado'); return; }
         close();
         saveProduct({ ...p, lastUnit: unit, lastQty: q });
         onDone({
           qty: q, unit, grams: Math.round(toBase(p, q, unit) * 10) / 10,
           deduct: have > 0 && ex.deduct,
           portions: firstUse && ex.portions > 0 ? { count: ex.portions, size: p.servingGrams } : null,
-          stash: !have && ex.stash && sq > 0 ? { qty: ex.stashUnit === 'uds' ? sq * p.servingGrams : sq, zone: ex.stashZone } : null,
+          stash: !have && ex.stash && left > 0 ? { qty: left, zone: ex.stashZone, bought: boughtBase() } : null,
         });
       };
       setTimeout(() => { inp.focus(); inp.select(); }, 300);
