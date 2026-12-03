@@ -16,7 +16,7 @@ function genericProduct(name) {
 
 function addFromCatalog([name, type, servings, tags, ings]) {
   const items = ings.map(([food, grams]) => { const p = genericProduct(food); return p ? { productId: p.id, name: p.name, grams } : null; }).filter(Boolean);
-  return saveMeal({ type, name, servings, tags, items, source: 'catalogo' });
+  return saveMeal({ type, name, servings, items, source: 'catalogo' });
 }
 
 const TYPE_TXT = { receta: 'Receta', main: 'Main', side: 'Side' };

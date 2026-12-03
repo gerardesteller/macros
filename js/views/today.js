@@ -10,7 +10,6 @@ import { saveAsRecipeSheet, editEntryIngredients } from './entrytools.js';
 import { forecastAll, shortages, shortDate, syncAutoBasket } from './shopping.js';
 import { weightCard, reviewCard, bindReview, weightSheet } from './weightview.js';
 import { proteinAlert, bindProteinAlert } from './protein.js';
-import { prePostCard, bindPrePost } from './prepostview.js';
 import { suggestSheet } from './suggestmeal.js';
 
 function dateLabel(d) {
@@ -75,7 +74,6 @@ export function renderToday(root) {
     ${isToday ? reviewCard() : ''}
     ${isToday ? alertsCard() : ''}
     ${isToday ? proteinAlert() : ''}
-    ${isToday ? prePostCard() : ''}
     ${libre ? freeDayCard(state.date) : `
     <section class="card summary">
       ${ring(total.kcal, tg.kcal, { sub: `de ${fmt(tg.kcal)} kcal`, label: 'Calorías' })}
@@ -118,7 +116,7 @@ export function renderToday(root) {
   const on = (id, fn) => { const el = $(id, root); if (el) el.onclick = fn; };
   on('#act-open', () => activitySheet(state.date));
   on('#wt-open', () => weightSheet());
-  if (isToday) { bindReview(root); bindProteinAlert(root); bindPrePost(root); }
+  if (isToday) { bindReview(root); bindProteinAlert(root); }
   on('#wk-open', () => weekSheet());
   on('#td-ideas', () => ideasSheet(rem));
   on('#td-free', () => freeDaySheet(state.date));

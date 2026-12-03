@@ -4,10 +4,8 @@ import { mealMacros, macrosFor } from '../calc.js';
 import { esc, $, $$, sheet, toast, fmt, macroLine, toastAction, enableSwipe, swipeWrap } from '../ui.js';
 import { pickProduct, productForm } from './pickers.js';
 import { TYPE_LABEL } from './add.js';
-import { autoTagsFor } from './prepostview.js';
 import { catalogSheet, discoverSheet } from './discover.js';
 
-const TAGS = { preentreno: 'Preentreno', postentreno: 'Postentreno' };
 let tab = 'receta';
 
 export function renderMeals(root) {
@@ -31,8 +29,7 @@ export function renderMeals(root) {
             const mm = mealMacros(m, state.products);
             const mac = m.type === 'receta' ? mm.perServing : mm.total;
             return swipeWrap('m:' + m.id, `<button class="row" data-mid="${esc(m.id)}"><div class="row-main"><div class="row-title">${esc(m.name)}</div>
-              <div class="row-sub">${m.type === 'receta' ? `${m.servings === 1 ? "1 ración" : `${m.servings} raciones`} · por ración: ` : `${fmt(mm.grams)} g · `}${macroLine(mac)}</div>
-              ${(() => { const tags = [...(m.tags || []).map((t) => TAGS[t] || t), ...autoTagsFor(m.id).filter((a) => !(m.tags || []).includes(a.startsWith('Antes') ? 'preentreno' : 'postentreno'))]; return tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''; })()}</div></button>`);
+              <div class="row-sub">${m.type === 'receta' ? `${m.servings === 1 ? "1 ración" : `${m.servings} raciones`} · por ración: ` : `${fmt(mm.grams)} g · `}${macroLine(mac)}</div></div></button>`);
           }).join('')}</div>`
         : `<p class="muted pad">${empty}</p>`;
     }
@@ -96,7 +93,6 @@ function editProduct(p) {
 export function editMeal(meal) {
   const m = structuredClone(meal);
   m.items ||= [];
-  m.tags ||= [];
   const isRec = m.type === 'receta';
   sheet(meal.id ? `Editar ${TYPE_LABEL[m.type].toLowerCase()}` : `Nuevo ${TYPE_LABEL[m.type].toLowerCase()}`, (body, close) => {
     const draw = () => {
@@ -116,7 +112,6 @@ export function editMeal(meal) {
         <button class="btn full" id="em-add">+ Añadir ingrediente</button>
         ${m.notes ? `<details class="fc-more"><summary class="small">Receta original: ingredientes y preparación</summary><pre class="notes">${esc(m.notes)}</pre></details>` : ''}
         ${m.sourceUrl ? `<p class="small"><a href="${esc(m.sourceUrl)}" target="_blank" rel="noopener">Ver la receta completa</a></p>` : ''}
-        <div class="chips">${Object.entries(TAGS).map(([k, v]) => `<button class="chip ${m.tags.includes(k) ? 'on' : ''}" data-tag="${k}">${v}</button>`).join('')}</div>
         <p class="macro-preview">${isRec ? `Total: ${macroLine(mm.total)}<br>Por ración: ${macroLine(mm.perServing)}` : `${fmt(mm.grams)} g · ${macroLine(mm.total)}`}</p>
         <button class="btn primary full" id="em-save">Guardar</button>
         ${meal.id ? '<button class="btn danger full" id="em-del">Eliminar</button>' : ''}`;
@@ -139,14 +134,6 @@ export function editMeal(meal) {
     body.addEventListener('click', (e) => {
       const rm = e.target.closest('[data-rm]');
       if (rm) { readFields(); m.items.splice(Number(rm.dataset.rm), 1); draw(); return; }
-      const tg = e.target.closest('[data-tag]');
-      if (tg) {
-        readFields();
-        const k = tg.dataset.tag;
-        m.tags = m.tags.includes(k) ? m.tags.filter((x) => x !== k) : [...m.tags, k];
-        draw();
-        return;
-      }
       if (e.target.closest('#em-add')) {
         readFields();
         pickProduct((p) => {
