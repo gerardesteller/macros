@@ -31,7 +31,7 @@ export function renderMeals(root) {
             const mm = mealMacros(m, state.products);
             const mac = m.type === 'receta' ? mm.perServing : mm.total;
             return swipeWrap('m:' + m.id, `<button class="row" data-mid="${esc(m.id)}"><div class="row-main"><div class="row-title">${esc(m.name)}</div>
-              <div class="row-sub">${m.type === 'receta' ? `${m.servings} raciones · por ración: ` : `${fmt(mm.grams)} g · `}${macroLine(mac)}</div>
+              <div class="row-sub">${m.type === 'receta' ? `${m.servings === 1 ? "1 ración" : `${m.servings} raciones`} · por ración: ` : `${fmt(mm.grams)} g · `}${macroLine(mac)}</div>
               ${(() => { const tags = [...(m.tags || []).map((t) => TAGS[t] || t), ...autoTagsFor(m.id).filter((a) => !(m.tags || []).includes(a.startsWith('Antes') ? 'preentreno' : 'postentreno'))]; return tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''; })()}</div></button>`);
           }).join('')}</div>`
         : `<p class="muted pad">${empty}</p>`;
@@ -40,7 +40,7 @@ export function renderMeals(root) {
       <header class="topbar"><h1>Comidas</h1></header>
       <div class="tabs">${tabs.map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}</div>
       <section class="card">${content}</section>
-      ${tab === 'receta' ? `<div class="quick"><button class="btn" id="ml-cat">Recetario y ejemplos</button><button class="btn" id="ml-disc">Descubrir con lo que tengo</button></div>` : ''}
+      ${tab === 'receta' ? `<div class="quick"><button class="btn" id="ml-cat">Más recetas</button><button class="btn" id="ml-disc">Descubrir con lo que tengo</button></div>` : ''}
       <button class="btn primary full" id="ml-new">+ ${tab === 'productos' ? 'Nuevo producto' : `Nuevo ${TYPE_LABEL[tab].toLowerCase()}`}</button>
       <div class="spacer"></div>`;
   };

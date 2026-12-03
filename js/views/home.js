@@ -59,7 +59,7 @@ export function renderHome(root) {
   syncAutoBasket();
   if (zone === 'cesta') {
     root.innerHTML = `
-      <header class="topbar"><h1>Casa</h1></header>
+      <header class="topbar"><h1>Despensa</h1></header>
       <div class="seg">${segs.map(([k, v]) => `<button class="seg-btn ${k === zone ? 'on' : ''}" data-zone="${k}">${v}${k === 'cesta' ? (pending ? ` (${pending})` : '') : counts[k] ? ` (${counts[k]})` : ''}</button>`).join('')}</div>
       ${basketHtml()}
       <div class="spacer"></div>`;
@@ -68,7 +68,7 @@ export function renderHome(root) {
     const list = items.filter((i) => i.zone === zone).sort((a, b) => (a.expiresAt || Infinity) - (b.expiresAt || Infinity));
     const soon = expiringSoon(2);
     root.innerHTML = `
-      <header class="topbar"><h1>Casa</h1></header>
+      <header class="topbar"><h1>Despensa</h1></header>
       <div class="seg">${segs.map(([k, v]) => `<button class="seg-btn ${k === zone ? 'on' : ''}" data-zone="${k}">${v}${k === 'cesta' ? (pending ? ` (${pending})` : '') : counts[k] ? ` (${counts[k]})` : ''}</button>`).join('')}</div>
       ${forecastCard()}
       ${soon.length && zone !== 'congelador' ? `<p class="note">${soon.length === 1 ? '1 producto caduca' : `${soon.length} productos caducan`} en 2 días o menos. Tócalo para gastarlo o congelarlo.</p>` : ''}

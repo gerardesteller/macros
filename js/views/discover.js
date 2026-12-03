@@ -36,7 +36,7 @@ function macrosOf(ings, servings, foods = foodsByName()) {
 
 // Mi recetario: se descarga la primera vez que se abre (recetario.json).
 let recetario = null;
-async function loadRecetario() {
+export async function loadRecetario() {
   if (recetario) return recetario;
   const res = await fetch('./recetario.json');
   recetario = await res.json();
@@ -54,85 +54,77 @@ function addFromRecetario(r) {
   return saveMeal({ type: 'receta', name: r.name, servings: r.servings, tags: [], items, notes, source: 'recetario', recetarioId: r.id, sourceUrl: '' });
 }
 
-// Ventana aparte: recetas de ejemplo y tu recetario. Se añaden una a una a tus comidas.
-let catTab = 'recetario';
-export function catalogSheet() {
+// Todas las recetas (las de ejemplo y las del recetario) en una sola lista, sin apartados.
+export async function allRecipes() {
   const foods = foodsByName();
+  const rec = await loadRecetario().catch(() => []);
+  const fromCat = CATALOG.map((r, i) => ({ key: 'c' + i, kind: 'catalog', idx: i, name: r[0], type: r[1], servings: r[2],
+    items: r[4], ingredients: r[4].map(([f, g]) => `${g} g de ${f.toLowerCase()}`), steps: [], tips: [], note: '', source: '' }));
+  const fromRec = rec.map((r) => ({ ...r, key: 'r' + r.id, kind: 'recetario', type: 'receta' }));
+  const all = [...fromCat, ...fromRec];
+  for (const r of all) r.perServing = macrosOf(r.items, r.servings, foods);
+  return all.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+// ¿Ya está en tus comidas?
+export function mineOf(r) {
+  for (const m of state.meals.values()) {
+    if (r.kind === 'recetario' && m.recetarioId === r.id) return m;
+    if (r.kind === 'catalog' && m.name.toLowerCase() === r.name.toLowerCase()) return m;
+  }
+  return null;
+}
+
+export function addRecipe(r) {
+  return r.kind === 'catalog' ? addFromCatalog(CATALOG[r.idx]) : addFromRecetario(r);
+}
+
+// Ventana aparte con todas las recetas: se añaden una a una a tus comidas.
+export function catalogSheet() {
   const open = new Set();
-  let q = '', section = 'Todas';
+  let q = '';
+  let list = null;
   sheet('Recetas', (body) => {
-    const mineByName = () => new Map([...state.meals.values()].map((m) => [m.name.toLowerCase(), m]));
-    const tabs = () => `<div class="tabs">${[['recetario', 'Mi recetario'], ['ejemplos', 'Ejemplos']].map(([k, v]) => `<button class="tab ${catTab === k ? 'on' : ''}" data-ctab="${k}">${v}</button>`).join('')}</div>`;
-    const drawEjemplos = () => {
-      const mine = mineByName();
-      body.innerHTML = `${tabs()}<p class="muted small">Ideas para empezar. Añade las que te gusten a tus comidas; las demás no se mezclan con las tuyas.</p>
-        ${['receta', 'main', 'side'].map((t) => {
-          const list = CATALOG.map((r, i) => ({ r, i })).filter(({ r }) => r[1] === t);
-          return `<h3 class="sec">${TYPE_TXT[t]}s</h3><div class="list">${list.map(({ r, i }) => {
-            const has = mine.get(r[0].toLowerCase());
-            const m = macrosOf(r[4], r[2], foods);
-            return `<div class="cat-item">
-              <div class="cat-top"><div class="row-main"><div class="row-title">${esc(r[0])}</div>
-                <div class="row-sub">${t === 'receta' ? `${r[2]} ${r[2] === 1 ? 'ración' : 'raciones'} · por ración: ` : ''}${macroLine(m)}</div></div>
-                <button class="icon-btn fold-btn ${open.has('c' + i) ? 'on' : ''}" data-cfold="c${i}" aria-label="Ingredientes">⌄</button></div>
-              ${open.has('c' + i) ? `<div class="fold">${r[4].map(([food, g]) => `<div class="fold-row"><span>${esc(food)}</span><span class="muted">${fmt(g)} g</span></div>`).join('')}</div>` : ''}
-              ${has ? `<div class="cat-actions"><span class="pill ok">En tus comidas</span>${has.source === 'catalogo' ? `<button class="link danger-t" data-cdel="${esc(has.id)}">Quitar</button>` : ''}</div>`
-                : `<button class="btn small-b" data-cadd="${i}">+ Añadir a mis comidas</button>`}
-            </div>`;
-          }).join('')}</div>`;
-        }).join('')}`;
-    };
-    const drawRecetario = async () => {
-      if (!recetario) {
-        body.innerHTML = `${tabs()}<p class="muted pad">Cargando tu recetario…</p>`;
-        try { await loadRecetario(); } catch { body.innerHTML = `${tabs()}<p class="note">No se ha podido cargar el recetario. Comprueba la conexión.</p>`; return; }
-        if (catTab !== 'recetario') return;
+    const draw = async () => {
+      if (!list) {
+        body.innerHTML = '<p class="muted pad">Cargando recetas…</p>';
+        list = await allRecipes();
       }
-      const mine = new Map([...state.meals.values()].filter((m) => m.recetarioId).map((m) => [m.recetarioId, m]));
-      const sections = ['Todas', ...new Set(recetario.map((r) => r.section))];
       const t = norm(q);
-      const list = recetario.filter((r) => (section === 'Todas' || r.section === section) && (!t || norm(r.name + ' ' + r.ingredients.join(' ')).includes(t)));
+      const shown = list.filter((r) => !t || norm(r.name + ' ' + r.ingredients.join(' ')).includes(t));
+      const added = list.filter((r) => mineOf(r)).length;
       const keepFocus = document.activeElement?.id === 'rc-q';
-      body.innerHTML = `${tabs()}
+      body.innerHTML = `
         <input type="search" class="input" id="rc-q" placeholder="Buscar receta o ingrediente…" value="${esc(q)}">
-        <div class="chips left">${sections.map((s) => `<button class="chip ${s === section ? 'on' : ''}" data-csec="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-        <p class="muted small">${list.length} recetas · ${[...mine.keys()].length} añadidas a tus comidas. Los macros son estimados a partir de los ingredientes.</p>
-        <div class="list">${list.slice(0, 120).map((r) => {
-          const has = mine.get(r.id);
-          const m = macrosOf(r.items, r.servings, foods);
-          const key = 'r' + r.id;
+        <p class="muted small">${shown.length} recetas · ${added} en tus comidas. Los macros son estimados a partir de los ingredientes.</p>
+        <div class="list">${shown.slice(0, 120).map((r) => {
+          const has = mineOf(r);
+          const m = r.perServing;
+          const isOpen = open.has(r.key);
           return `<div class="cat-item">
             <div class="cat-top"><div class="row-main"><div class="row-title">${esc(r.name)}</div>
-              <div class="row-sub">${esc(r.section)} · ${r.servings} ${r.servings === 1 ? 'ración' : 'raciones'} · por ración: ${macroLine(m)}</div></div>
-              <button class="icon-btn fold-btn ${open.has(key) ? 'on' : ''}" data-cfold="${key}" aria-label="Ver receta">⌄</button></div>
-            ${open.has(key) ? `<div class="fold">
+              <div class="row-sub">${r.type === 'receta' ? `${r.servings === 1 ? '1 ración' : `${r.servings} raciones`} · por ración: ` : ''}${macroLine(m)}</div></div>
+              <button class="icon-btn fold-btn ${isOpen ? 'on' : ''}" data-cfold="${esc(r.key)}" aria-label="Ver receta">⌄</button></div>
+            ${isOpen ? `<div class="fold">
               <p class="small"><b>Ingredientes</b></p>${r.ingredients.map((x) => `<div class="fold-row"><span>${esc(x)}</span></div>`).join('')}
-              <p class="small"><b>Preparación</b></p><ol class="steps-help">${r.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+              ${r.steps.length ? `<p class="small"><b>Preparación</b></p><ol class="steps-help">${r.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
               ${r.tips.map((x) => `<p class="small muted">${esc(x)}</p>`).join('')}
               ${r.note ? `<p class="small muted">${esc(r.note)}</p>` : ''}
-              ${r.source ? `<p class="small muted">Original: ${esc(r.source)}</p>` : ''}
             </div>` : ''}
             ${has ? `<div class="cat-actions"><span class="pill ok">En tus comidas</span><button class="link danger-t" data-cdel="${esc(has.id)}">Quitar</button></div>`
-              : `<button class="btn small-b" data-radd="${esc(r.id)}">+ Añadir a mis comidas</button>`}
+              : `<button class="btn small-b" data-cadd="${esc(r.key)}">+ Añadir a mis comidas</button>`}
           </div>`;
         }).join('')}</div>
-        ${list.length > 120 ? '<p class="muted small center">Hay más: busca por nombre o elige un apartado.</p>' : ''}`;
+        ${shown.length > 120 ? '<p class="muted small center">Hay más: busca por nombre o ingrediente.</p>' : ''}`;
       const qi = $('#rc-q', body);
       qi.oninput = () => { q = qi.value; clearTimeout(qi._t); qi._t = setTimeout(draw, 250); };
       if (keepFocus) { qi.focus(); qi.setSelectionRange(q.length, q.length); }
     };
-    const draw = () => (catTab === 'ejemplos' ? drawEjemplos() : drawRecetario());
     body.onclick = (e) => {
-      const tb = e.target.closest('[data-ctab]');
-      if (tb) { catTab = tb.dataset.ctab; draw(); return; }
-      const sc = e.target.closest('[data-csec]');
-      if (sc) { section = sc.dataset.csec; draw(); return; }
       const f = e.target.closest('[data-cfold]');
       if (f) { const k = f.dataset.cfold; open.has(k) ? open.delete(k) : open.add(k); draw(); return; }
       const a = e.target.closest('[data-cadd]');
-      if (a) { const r = CATALOG[Number(a.dataset.cadd)]; addFromCatalog(r); toast(`${r[0]} añadida`); draw(); return; }
-      const ra = e.target.closest('[data-radd]');
-      if (ra) { const r = recetario.find((x) => x.id === ra.dataset.radd); addFromRecetario(r); toast(`${r.name} añadida`); draw(); return; }
+      if (a) { const r = list.find((x) => x.key === a.dataset.cadd); addRecipe(r); toast(`${r.name} añadida`); draw(); return; }
       const d = e.target.closest('[data-cdel]');
       if (d) { deleteMeal(d.dataset.cdel); toast('Quitada de tus comidas'); setTimeout(draw, 50); }
     };
@@ -203,7 +195,7 @@ export function discoverSheet() {
     .map((i) => toEnglish(state.products.get(i.productId)?.name || i.name)))].slice(0, 12);
   sheet('Descubrir recetas', (body) => {
     body.innerHTML = `
-      <p class="muted small">${have.length ? `Con lo que tienes en casa: ${esc(have.join(', '))}.` : 'No tienes nada en Casa: añade la compra para que busque con lo que tienes.'}</p>
+      <p class="muted small">${have.length ? `Con lo que tienes en casa: ${esc(have.join(', '))}.` : 'Tu despensa está vacía: añade la compra para que busque con lo que tienes.'}</p>
       <div class="search-bar"><input class="input" id="dc-q" placeholder="O escribe ingredientes (en inglés): chicken, rice"></div>
       <button class="btn primary full" id="dc-go">Buscar recetas</button>
       <div id="dc-list"></div>

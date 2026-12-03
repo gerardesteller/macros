@@ -11,6 +11,7 @@ import { forecastAll, shortages, shortDate, syncAutoBasket } from './shopping.js
 import { weightCard, reviewCard, bindReview, weightSheet } from './weightview.js';
 import { proteinAlert, bindProteinAlert } from './protein.js';
 import { prePostCard, bindPrePost } from './prepostview.js';
+import { suggestSheet } from './suggestmeal.js';
 
 function dateLabel(d) {
   const t = todayStr();
@@ -98,7 +99,8 @@ export function renderToday(root) {
         ${info && list.length ? `<p class="slot-info">${macroLine(s)}</p>` : ''}
         ${list.map((e) => swipeWrap(e.id, entryHtml(e))).join('')}
         <div class="slot-actions"><button class="add-line" data-add="${k}">+ Añadir a ${label.toLowerCase()}</button>
-        ${canSave ? `<button class="link save-rec" data-saverec="${k}">Guardar como receta</button>` : ''}</div>
+        ${canSave ? `<button class="link save-rec" data-saverec="${k}">Guardar como receta</button>` : ''}
+        ${!list.length && state.date >= todayStr() ? `<button class="link save-rec" data-suggest="${k}">✨ Sugerencias</button>` : ''}</div>
       </section>`;
     }).join('')}
     ${weekCard(wb)}
@@ -108,6 +110,7 @@ export function renderToday(root) {
   $('#td-next', root).onclick = () => setDate(addDays(state.date, 1));
   root.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => openAdd(b.dataset.add)));
   root.querySelectorAll('[data-saverec]').forEach((b) => (b.onclick = () => saveAsRecipeSheet(state.diary.filter((e) => e.slot === b.dataset.saverec), '', { replace: true })));
+  root.querySelectorAll('[data-suggest]').forEach((b) => (b.onclick = () => suggestSheet(b.dataset.suggest)));
   root.querySelectorAll('[data-info]').forEach((b) => (b.onclick = () => { const k = b.dataset.info; openInfo.has(k) ? openInfo.delete(k) : openInfo.add(k); renderToday(root); }));
   root.querySelectorAll('[data-fold]').forEach((b) => (b.onclick = () => { const id = b.dataset.fold; openFold.has(id) ? openFold.delete(id) : openFold.add(id); renderToday(root); }));
   root.querySelectorAll('[data-inv]').forEach((b) => (b.onclick = () => invItemSheet(state.inventory.get(b.dataset.inv))));

@@ -8,11 +8,7 @@ import { renderMeals } from './views/meals.js';
 import { renderProfile } from './views/profile.js';
 import { renderHome } from './views/home.js';
 import { openAdd } from './views/add.js';
-import { scanProduct, askAmount } from './views/pickers.js';
-import { logProduct, defaultSlot, resetTargetDate } from './views/add.js';
-import { toast, sheet } from './ui.js';
-import { invFor } from './store.js';
-import { addToHome } from './views/home.js';
+import { toast } from './ui.js';
 import { applyStepsFromUrl } from './views/day.js';
 
 const main = $('#main');
@@ -90,26 +86,6 @@ subscribe(() => render(true));
 window.addEventListener('hashchange', () => render());
 
 $('#nav-add').onclick = () => openAdd();
-// Escanear desde la barra: elegir entre apuntarlo como comida o guardarlo en casa.
-$('#nav-scan').onclick = () => {
-  scanProduct((p) => {
-    const have = invFor(p.id, { includeFrozen: true }).reduce((a, i) => a + i.qty, 0);
-    sheet(p.name, (body, close) => {
-      body.innerHTML = `
-        ${have ? `<p class="muted center">Ya tienes ${Math.round(have)} ${p.liquid ? 'ml' : 'g'} en casa.</p>` : ''}
-        <button class="btn primary full" id="ch-eat">Me lo como ahora</button>
-        <button class="btn full" id="ch-home">Guardar la compra en casa</button>`;
-      body.querySelector('#ch-eat').onclick = () => {
-        close();
-        const slot = defaultSlot();
-        resetTargetDate();
-        askAmount(p, (amt) => { logProduct(p, slot, amt); toast(`${p.name} añadido`); });
-      };
-      body.querySelector('#ch-home').onclick = () => { close(); addToHome(p); };
-    });
-  });
-};
-
 // Service worker: offline + instalación. Recarga cuando hay versión nueva.
 // Service worker: offline + instalación. Si hay versión nueva, se aplica sola recargando.
 if ('serviceWorker' in navigator) {

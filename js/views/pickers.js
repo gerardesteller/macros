@@ -175,7 +175,7 @@ export function productForm(p, onSaved, { note = '', onBack } = {}) {
       <label class="field"><span>Contenido del paquete (g o ml en total, opcional)</span><input class="input" id="pf-pack" inputmode="decimal" value="${esc(v.packageQty || '')}" placeholder="p. ej. 650"></label>
       ${v.packageQty ? `<p class="muted small help">Dato de Open Food Facts${v.packageText ? ` («${esc(v.packageText)}»)` : ''}${v.packageCount ? ` · ${v.packageCount} unidades` : ''}. Compruébalo con tu envase: a veces el mismo código se vende en otros tamaños.</p>` : ''}
       <label class="field"><span>Peso de 1 unidad o ración (opcional)</span><input class="input" id="pf-serv" inputmode="decimal" value="${esc(v.servingGrams || '')}" placeholder="p. ej. 125 (1 yogur), 330 (1 lata), 30 (1 loncha)"></label>
-      <p class="muted small help">No es el paquete entero ni lo que vas a comer ahora: sirve para poder apuntar luego "1 unidad" o "2 raciones" sin pesar. Lo que comes lo indicas en el paso siguiente, y lo que trae el paquete, en Casa.</p>
+      <p class="muted small help">No es el paquete entero ni lo que vas a comer ahora: sirve para poder apuntar luego "1 unidad" o "2 raciones" sin pesar. Lo que comes lo indicas en el paso siguiente, y lo que trae el paquete, en Despensa.</p>
       <label class="field"><span>Peso de 1 cucharada en g (opcional, si no se estima)</span><input class="input" id="pf-tbsp" inputmode="decimal" value="${esc(v.tbspGrams || '')}" placeholder="p. ej. 10 para aceite"></label>
       ${v.barcode ? `<p class="muted small">Código: ${esc(v.barcode)}</p>` : ''}
       <button class="btn primary full" id="pf-save">Guardar</button>`;

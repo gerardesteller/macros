@@ -262,3 +262,4 @@ button { font: inherit; color: inherit; }
 .chips.left { justify-content: flex-start; }
 .fold .steps-help { margin: 4px 0 8px; }
 .fold .fold-row span { text-align: left; }
+.ok-t { color: var(--accent); font-weight: 600; }

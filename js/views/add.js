@@ -97,7 +97,7 @@ function askFactor(meal, onDone) {
   sheet(meal.name, (body, close) => {
     const opts = isRec ? [1 / 3, 1 / 2, 2 / 3, 1, 1.5, 2] : [1 / 3, 1 / 2, 2 / 3, 0.75, 1, 1.25, 1.5, 2];
     body.innerHTML = `
-      <p class="muted">${isRec ? `Receta de ${meal.servings || 1} raciones. ¿Cuántas comes?` : `Porción guardada: ${fmt(mm.grams)} g. Ajusta si comes más o menos.`}</p>
+      <p class="muted">${isRec ? `Receta de ${(meal.servings || 1) === 1 ? "1 ración" : `${meal.servings} raciones`}. ¿Cuántas comes?` : `Porción guardada: ${fmt(mm.grams)} g. Ajusta si comes más o menos.`}</p>
       <div class="amount"><input class="input big" id="mf-x" inputmode="text" value="1"><span class="unit">${isRec ? 'raciones' : '×'}</span></div>
       <div class="chips">${opts.map((o) => `<button class="chip" data-x="${o}">${esc(qtyLabel(o, 'racion').replace(/ raci(ón|ones)$/, ''))}</button>`).join('')}</div>
       <p class="macro-preview" id="mf-prev"></p>
@@ -126,7 +126,7 @@ function askFactor(meal, onDone) {
 }
 
 // Objetivo para una comida: lo que falta del día, o una parte si aún quedan más comidas.
-function mealTarget(slot, rem, dayT) {
+export function mealTarget(slot, rem, dayT) {
   const lastMeal = slot === 'cena' || new Date().getHours() >= 19;
   const share = { desayuno: 0.25, comida: 0.35, snacks: 0.12, cena: 0.3 }[slot] || 0.3;
   if (lastMeal) return rem;
