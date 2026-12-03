@@ -3,6 +3,7 @@
 import { db, collection, doc, setDoc, deleteDoc, onSnapshot, query, where } from './fb.js';
 import { todayStr, addDays } from './calc.js';
 import { weekDates } from './activity.js';
+import { nameCase } from './off.js';
 
 export const state = {
   uid: null,
@@ -58,7 +59,7 @@ export function start(uid) {
       state.profileLoaded = true;
       emit();
     }),
-    onSnapshot(userCol('products'), (s) => { state.products = mapFromSnap(s); emit(); }),
+    onSnapshot(userCol('products'), (s) => { state.products = mapFromSnap(s); fixNames(); emit(); }),
     onSnapshot(userCol('meals'), (s) => { state.meals = mapFromSnap(s); emit(); }),
     onSnapshot(userCol('inventory'), (s) => { state.inventory = mapFromSnap(s); emit(); }),
     onSnapshot(userCol('basket'), (s) => { state.basket = mapFromSnap(s); emit(); }),
@@ -136,6 +137,18 @@ const write = (p) => p.catch((e) => console.error('Error guardando', e));
 
 export function saveProfile(profile) {
   write(setDoc(doc(db, 'users', state.uid, 'profile', 'main'), stamp(profile, !state.profile), { merge: true }));
+}
+
+// Los productos escaneados que ya tenías guardados pasan al mismo formato de nombre.
+let namesFixed = false;
+function fixNames() {
+  if (namesFixed) return;
+  namesFixed = true;
+  for (const p of state.products.values()) {
+    if (!p.barcode || !p.name) continue;
+    const n = nameCase(p.name);
+    if (n !== p.name) { p.name = n; write(setDoc(userDoc('products', p.id), { name: n }, { merge: true })); }
+  }
 }
 
 export function saveProduct(prod) {

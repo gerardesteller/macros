@@ -23,13 +23,19 @@ export function parseQuantity(q, num, unit) {
   return null;
 }
 
+// Nombre en minúsculas con la primera letra en mayúscula ("LECHE ENTERA" → "Leche entera").
+export function nameCase(s) {
+  const t = String(s || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('es');
+  return t ? t[0].toLocaleUpperCase('es') + t.slice(1) : t;
+}
+
 function toProduct(p) {
   const name = p.product_name_es || p.product_name || p.product_name_en || 'Producto sin nombre';
   const per100 = per100FromOFF(p.nutriments);
   const complete = !!(p.nutriments && (p.nutriments['energy-kcal_100g'] != null || p.nutriments['energy_100g'] != null));
   return {
     barcode: p.code,
-    name: name.trim(),
+    name: nameCase(name),
     brand: (p.brands || '').split(',')[0].trim(),
     per100,
     servingGrams: Number(p.serving_quantity) || null,
