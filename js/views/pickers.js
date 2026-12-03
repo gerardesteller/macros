@@ -97,7 +97,7 @@ export function pickProduct(onPick, title = 'Elegir producto', initial = '') {
         const f = foods[Number(fd.dataset.food)];
         const { id, generic, ...rest } = f;
         close();
-        pick(saveProduct({ ...rest, genericId: id, source: 'generic' }));
+        pick([...state.products.values()].find((x) => x.genericId === id) || saveProduct({ ...rest, genericId: id, source: 'generic' }));
         return;
       }
       const o = e.target.closest('[data-off]');

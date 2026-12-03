@@ -100,7 +100,7 @@ function ringsCard(total, tg, pct) {
   return `<section class="card rings" aria-label="Calorías y macros de hoy">
     <div class="rk ${over ? 'over' : ''}">
       ${arc('kcal', tg.kcal ? total.kcal / tg.kcal : 0, 62, 16, over ? 'var(--over)' : 'var(--accent-fill)', 150)}
-      <div class="rk-c"><span class="rk-v">${over ? '+' : ''}${fmt(Math.abs(left))}</span><span class="rk-s">${over ? 'kcal de más' : 'kcal restantes'}</span><span class="rk-s">de ${fmt(tg.kcal)}</span></div>
+      <div class="rk-c"><span class="rk-v">${fmt(total.kcal)}</span><span class="rk-s">kcal llevas</span><span class="rk-left ${over ? 'over' : ''}">${over ? `Sobran ${fmt(-left)}` : `Faltan ${fmt(left)}`}</span><span class="rk-s">de ${fmt(tg.kcal)}</span></div>
     </div>
     <div class="rm">
       ${mac.map(([k, n, col]) => `<div class="rm-row">

@@ -6,6 +6,7 @@ import { todayStr, addDays } from '../calc.js';
 import { macrosFor, mealMacros, scaleMacros } from '../calc.js';
 import { esc, $, $$, sheet, toast, fmt, macroLine } from '../ui.js';
 import { pickProduct, scanProduct, askAmount, productForm } from './pickers.js';
+import { FOODS } from '../foods.js';
 
 export const SLOTS = { desayuno: 'Desayuno', comida: 'Comida', cena: 'Cena', snacks: 'Snacks' };
 export const TYPE_LABEL = { main: 'Main', side: 'Side', receta: 'Receta' };
@@ -196,14 +197,15 @@ export function openAdd(slot = defaultSlot()) {
           <button class="input fake-search" id="ad-search">🔍 Buscar por nombre…</button>
           <button class="btn" id="ad-scan">Escanear</button>
         </div>
-        <div class="tabs">
-          ${[['recientes', 'Recientes'], ['comidas', 'Mis comidas'], ['plato', 'Main + sides']].map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}
+        <div class="tabs four">
+          ${[['recientes', 'Recientes'], ['comidas', 'Mis recetas'], ['plato', 'Main + sides'], ['productos', 'Productos']].map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('')}
         </div>
         <div id="ad-content"></div>`;
       const c = $('#ad-content', body);
       if (tab === 'recientes') c.innerHTML = recents();
       if (tab === 'comidas') c.innerHTML = mealsList();
       if (tab === 'plato') plate(c, slot, close);
+      if (tab === 'productos') baseFoods(c);
     };
     const recents = () => {
       const items = [
@@ -232,6 +234,15 @@ export function openAdd(slot = defaultSlot()) {
       if (t) { tab = t.dataset.tab; draw(); return; }
       if (e.target.closest('#ad-scan')) { close(); scanProduct((p) => addProductFlow(p, slot)); return; }
       if (e.target.closest('#ad-search')) { close(); pickProduct((p, ctx) => addProductFlow(p, slot, undefined, ctx), 'Buscar por nombre'); return; }
+      const bf = e.target.closest('[data-bfood]');
+      if (bf) {
+        const f = FOODS[Number(bf.dataset.bfood)];
+        const { id, generic, ...rest } = f;
+        const own = [...state.products.values()].find((p) => p.genericId === id);
+        close();
+        addProductFlow(own || saveProduct({ ...rest, genericId: id, source: 'generic' }), slot);
+        return;
+      }
       const pr = e.target.closest('[data-pid]');
       if (pr) { close(); addProductFlow(state.products.get(pr.dataset.pid), slot); return; }
       const mr = e.target.closest('[data-mid]');
@@ -243,6 +254,25 @@ export function openAdd(slot = defaultSlot()) {
     });
     draw();
   });
+}
+
+// Solo los alimentos básicos (sin marcas), con un filtro.
+let baseQ = '';
+function baseFoods(c) {
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  c.innerHTML = `<input type="search" class="input" id="ad-bq" placeholder="Filtrar alimentos básicos…" value="${esc(baseQ)}"><div class="list" id="ad-bl"></div>`;
+  const list = $('#ad-bl', c);
+  const fill = () => {
+    const words = norm(baseQ).split(/\s+/).filter(Boolean);
+    const shown = FOODS.map((f, i) => ({ f, i })).filter(({ f }) => words.every((w) => norm(f.name).includes(w)))
+      .sort((a, b) => a.f.name.localeCompare(b.f.name, 'es'));
+    list.innerHTML = shown.length ? shown.map(({ f, i }) => `<button class="row" data-bfood="${i}"><div class="row-main"><div class="row-title">${esc(f.name)}</div>
+      <div class="row-sub">${fmt(f.per100.kcal)} kcal · P ${fmt(f.per100.p, 1)} · C ${fmt(f.per100.c, 1)} · G ${fmt(f.per100.f, 1)} / 100 ${f.liquid ? 'ml' : 'g'}</div></div></button>`).join('')
+      : '<p class="muted pad">No hay ningún alimento básico con ese nombre. Prueba con «Buscar por nombre».</p>';
+  };
+  const q = $('#ad-bq', c);
+  q.oninput = () => { baseQ = q.value; fill(); };
+  fill();
 }
 
 function productRowSimple(p) {
