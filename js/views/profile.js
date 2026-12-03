@@ -2,6 +2,7 @@
 import { state, saveProfile, dayOf } from '../store.js';
 import { dayTargets } from '../activity.js';
 import { shopSettingsSheet } from './shopping.js';
+import { appearanceSheet } from './appearance.js';
 import { todayStr } from '../calc.js';
 import { GOALS, ACTIVITY, EXPERIENCE, autoTargets, bmr, tdee, bmi, expectedRate } from '../calc.js';
 import { auth, login } from '../fb.js';
@@ -74,7 +75,9 @@ export function renderProfile(root, { onboarding = false } = {}) {
       </section>
       <h3 class="sec pad-x">Objetivo diario</h3>
       <section class="card" id="pr-targets">${targetsHtml()}      </section>
-      ${onboarding ? '' : `<h3 class="sec pad-x">Recordatorio de la noche</h3>
+      ${onboarding ? '' : `<h3 class="sec pad-x">Apariencia</h3>
+      <div class="ios-list"><button class="ios-row" id="pr-look"><span>Tema, color y pantalla Hoy</span><span class="val">›</span></button></div>
+      <h3 class="sec pad-x">Recordatorio de la noche</h3>
       <section class="card">
         <label class="field"><span>Si a partir de esta hora no has apuntado nada, te pregunto qué tal el día</span>
           <input class="input" data-k="checkinHour" inputmode="numeric" value="${esc(p.checkinHour)}"></label>
@@ -103,7 +106,8 @@ export function renderProfile(root, { onboarding = false } = {}) {
     p.activity = Number($('#pr-act', root).value);
     if (p.manualTargets) $$('[data-t]', root).forEach((i) => (p.manualTargets[i.dataset.t] = Number(i.value) || 0));
   };
-  const clean = () => ({ ...p, age: Number(p.age), height: Number(p.height), weight: Number(p.weight), usualSteps: Number(p.usualSteps) || 7000, checkinHour: Math.min(23, Math.max(0, Number(p.checkinHour) || 20)) });
+  // La apariencia se guarda aparte (no se pisa desde aquí).
+  const clean = () => ({ ...p, ui: undefined, age: Number(p.age), height: Number(p.height), weight: Number(p.weight), usualSteps: Number(p.usualSteps) || 7000, checkinHour: Math.min(23, Math.max(0, Number(p.checkinHour) || 20)) });
   // Fuera del alta inicial, los cambios de meta y cálculo se aplican al momento:
   // el objetivo del día y el de la semana se recalculan con el perfil guardado.
   const autosave = (msg) => {
@@ -154,6 +158,7 @@ export function renderProfile(root, { onboarding = false } = {}) {
       return;
     }
     if (e.target.closest('#pr-shop')) { shopSettingsSheet(() => { Object.assign(p, { nextShop: state.profile.nextShop, shopEvery: state.profile.shopEvery }); draw(); }); return; }
+    if (e.target.closest('#pr-look')) { appearanceSheet(); return; }
     if (e.target.closest('#pr-out')) login.logout();
   };
   draw();

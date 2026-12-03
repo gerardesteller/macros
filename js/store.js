@@ -4,6 +4,7 @@ import { db, collection, doc, setDoc, deleteDoc, onSnapshot, query, where } from
 import { todayStr, addDays } from './calc.js';
 import { weekDates } from './activity.js';
 import { nameCase } from './off.js';
+import { haptic } from './theme.js';
 
 export const state = {
   uid: null,
@@ -188,6 +189,7 @@ export function addEntry(entry) {
   const data = stamp({ ...entry, id }, true);
   write(setDoc(userDoc('diary', id), data));
   touch(entry.kind, entry.refId);
+  haptic();
   return data;
 }
 

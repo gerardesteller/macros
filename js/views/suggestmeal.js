@@ -112,16 +112,21 @@ function detailSheet(c, slot, back) {
     const have = rows.filter((r) => r.ok).length;
     const steps = c.recipe?.steps || [];
     body.innerHTML = `
-      <p class="muted small">${portion(c)} · ${macroLine(c.mac)}</p>
-      <p class="small"><b>Ingredientes</b> · tienes ${have} de ${rows.length}</p>
+      <p class="muted small">${portion(c)} · ${fmt(c.mac.kcal)} kcal</p>
+      <div class="mtiles">
+        <div class="mtile p"><b>Proteína</b><span>${fmt(c.mac.p, 1)} g</span></div>
+        <div class="mtile c"><b>Carbohidratos</b><span>${fmt(c.mac.c, 1)} g</span></div>
+        <div class="mtile f"><b>Grasa</b><span>${fmt(c.mac.f, 1)} g</span></div>
+      </div>
+      <div class="sg-head"><b>Ingredientes</b><span>Tienes ${have} de ${rows.length}</span></div>
       <div class="sg-ings">${rows.map((r) => `<div class="sg-ing ${r.ok ? 'have' : r.part ? 'part' : 'miss'}">
-        <span class="sg-mark">${r.ok ? '✓' : r.part ? '◐' : '✗'}</span>
+        <span class="sg-mark" aria-label="${r.ok ? 'Lo tienes' : r.part ? 'Te falta una parte' : 'No lo tienes'}">${r.ok ? '✓' : r.part ? '½' : ''}</span>
         <span class="sg-name">${esc(r.name)}</span>
         <span class="sg-g">${fmt(r.need, 0)} g${r.part ? ` <small>(tienes ${fmt(r.have, 0)} g)</small>` : ''}</span>
       </div>`).join('')}</div>
-      <p class="muted small">✓ lo tienes · ◐ te falta una parte · ✗ no lo tienes</p>
-      ${steps.length ? `<p class="small"><b>Preparación</b></p><ol class="steps-help">${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
-      <button class="btn primary" id="sg-add">Añadir a ${SLOTS[slot].toLowerCase()}</button>`;
+      <p class="muted small pad-x">Verde: lo tienes · Naranja: te falta una parte · Vacío: no lo tienes</p>
+      ${steps.length ? `<div class="sg-head"><b>Preparación</b></div><ol class="sg-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
+      <div class="sheet-foot"><button class="btn primary full" id="sg-add" style="margin:0">Añadir a ${SLOTS[slot].toLowerCase()}</button></div>`;
     body.querySelector('#sg-add').onclick = () => { close(); addSuggestion(c, slot); };
   }, { onBack: back });
 }

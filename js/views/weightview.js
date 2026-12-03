@@ -7,6 +7,13 @@ import { esc, $, sheet, toast, fmt } from '../ui.js';
 const kgTxt = (x, d = 2) => `${fmt(x, d)} kg`;
 const signed = (x, d = 2) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${fmt(Math.abs(x), d)}`;
 
+export function weightInfo() {
+  const today = todayStr();
+  const todayW = state.weights.find((x) => x.date === today);
+  const r = weightReview(state.profile, state.weights, today);
+  return { today: todayW?.kg || null, avg: recentAvg(state.weights, today), review: r.due ? 'revisión lista' : r.daysLeft ? `revisión en ${r.daysLeft} d` : '' };
+}
+
 export function weightCard() {
   const today = todayStr();
   const todayW = state.weights.find((w) => w.date === today);

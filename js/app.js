@@ -10,6 +10,7 @@ import { renderHome } from './views/home.js';
 import { openAdd } from './views/add.js';
 import { toast } from './ui.js';
 import { applyStepsFromUrl } from './views/day.js';
+import { applyUi } from './theme.js';
 
 const main = $('#main');
 const nav = $('#nav');
@@ -64,7 +65,10 @@ function render(fromData = false) {
   const changed = r !== lastRoute;
   const y = window.scrollY;
   ROUTES[r](main);
-  if (changed) window.scrollTo(0, 0);
+  if (changed) {
+    window.scrollTo(0, 0);
+    main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter');
+  }
   else window.scrollTo(0, y);
   lastRoute = r;
   nav.querySelectorAll('[data-route]').forEach((a) => a.classList.toggle('on', a.dataset.route === r));
@@ -82,7 +86,8 @@ onAuthStateChanged(auth, (user) => {
   render();
 });
 
-subscribe(() => render(true));
+subscribe(() => { applyUi(); render(true); });
+applyUi();
 window.addEventListener('hashchange', () => render());
 
 $('#nav-add').onclick = () => openAdd();

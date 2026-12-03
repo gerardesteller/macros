@@ -204,21 +204,37 @@ export function weekCard(wb) {
 }
 
 function weekChart(wb) {
-  const W = 340, H = 150, pad = 22, bw = 30;
-  const max = Math.max(...wb.rows.map((r) => Math.max(r.consumed.kcal, r.target.kcal)), 1);
-  const y = (v) => H - pad - (v / max) * (H - pad - 10);
   const names = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-  return `<svg class="wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Calorías por día frente al objetivo">
-    ${wb.rows.map((r, i) => {
-      const x = 14 + i * 46;
-      const over = r.consumed.kcal > r.target.kcal * 1.1;
-      return `<g>
-        <rect x="${x}" y="${y(r.target.kcal)}" width="${bw}" height="${H - pad - y(r.target.kcal)}" rx="5" class="wc-target"/>
-        ${r.hasData ? `<rect x="${x + 5}" y="${y(r.consumed.kcal)}" width="${bw - 10}" height="${H - pad - y(r.consumed.kcal)}" rx="4" class="wc-val ${r.libre ? 'libre' : over ? 'over' : ''}"/>` : ''}
-        <text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" class="wc-lab ${r.isToday ? 'today' : ''}">${names[i]}</text>
-      </g>`;
-    }).join('')}
-  </svg>`;
+  const max = Math.max(...wb.rows.map((r) => Math.max(r.consumed.kcal, r.target.kcal)), 1) * 1.08;
+  const H = 140;
+  const tAvg = wb.rows.reduce((a, r) => a + r.target.kcal, 0) / 7;
+  const withData = wb.rows.filter((r) => r.hasData);
+  const avg = withData.length ? withData.reduce((a, r) => a + r.consumed.kcal, 0) / withData.length : 0;
+  return `<section class="card">
+    <div class="muted small"><b>Calorías · media diaria</b></div>
+    <div class="wk-big">${withData.length ? fmt(avg) : '—'} <span>kcal</span></div>
+    <div class="wbars">
+      <div class="wbars-t" style="bottom:${(tAvg / max) * H + 22}px"><span class="wbars-tl">Objetivo ${fmt(tAvg)}</span></div>
+      <div class="wbars-g">${wb.rows.map((r, i) => {
+        const cls = !r.hasData ? '' : r.libre ? 'libre' : r.consumed.kcal > r.target.kcal * 1.1 ? 'over' : 'ok';
+        return `<button class="wbar ${r.isToday ? 'today' : ''}" data-goto="${r.date}" aria-label="${names[i]}: ${fmt(r.consumed.kcal)} de ${fmt(r.target.kcal)} kcal">
+          <i class="${cls}" style="height:${Math.max(6, r.hasData ? (r.consumed.kcal / max) * H : 6)}px"></i><span>${names[i]}</span></button>`;
+      }).join('')}</div>
+    </div>
+    <p class="muted small">Verde: dentro · naranja: más del 10 % por encima · gris: día libre</p>
+  </section>`;
+}
+
+function macroAvg(wb) {
+  const rows = wb.rows.filter((r) => r.hasData);
+  if (!rows.length) return '';
+  const avg = (k, src) => rows.reduce((a, r) => a + r[src][k], 0) / rows.length;
+  const m = [['p', 'Proteína', 'var(--p)'], ['c', 'Carbohidratos', 'var(--c)'], ['f', 'Grasa', 'var(--f)']];
+  return `<section class="card mavg"><div class="muted small"><b>Macros · media de los días apuntados</b></div>
+    ${m.map(([k, n, col]) => { const v = avg(k, 'consumed'), t = avg(k, 'target'); return `<div>
+      <div class="mavg-top"><b>${n}</b><span>${fmt(v)} / ${fmt(t)} g</span></div>
+      <div class="mavg-t"><i style="width:${Math.min(100, t ? (v / t) * 100 : 0)}%;background:${col}"></i></div></div>`; }).join('')}
+  </section>`;
 }
 
 export function weekSheet() {
@@ -227,7 +243,7 @@ export function weekSheet() {
   sheet('Tu semana', (body) => {
     body.innerHTML = `
       ${weekChart(wb)}
-      <p class="muted small center">Barra clara: objetivo del día · barra de color: lo comido (naranja: día libre)</p>
+      ${macroAvg(wb)}
       <h3 class="sec">Previsión de la semana</h3>
       <p class="muted small">Lo comido hasta ayer más el objetivo de hoy y los días que quedan, frente al objetivo semanal.</p>
       ${Object.keys(lab).map((k) => `<div class="wk-line ${wb.inRange[k] ? '' : 'out'}">
