@@ -100,7 +100,7 @@ export function renderToday(root) {
         ${list.map((e) => swipeWrap(e.id, entryHtml(e))).join('')}
         <div class="slot-actions"><button class="add-line" data-add="${k}">+ Añadir a ${label.toLowerCase()}</button>
         ${canSave ? `<button class="link save-rec" data-saverec="${k}">Guardar como receta</button>` : ''}
-        ${!list.length && k !== 'snacks' && state.date >= todayStr() ? `<button class="link save-rec" data-suggest="${k}">✨ Sugerencias</button>` : ''}</div>
+        ${!list.length && k !== 'snacks' && state.date >= todayStr() ? `<button class="link save-rec" data-suggest="${k}">Sugerencias</button>` : ''}</div>
       </section>`;
     }).join('')}
     ${weekCard(wb)}
