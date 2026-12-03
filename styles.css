@@ -263,3 +263,13 @@ button { font: inherit; color: inherit; }
 .fold .steps-help { margin: 4px 0 8px; }
 .fold .fold-row span { text-align: left; }
 .ok-t { color: var(--accent); font-weight: 600; }
+.idea.tappable { cursor: pointer; }
+.sg-ings { margin: 6px 0 8px; }
+.sg-ing { display: flex; align-items: baseline; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.sg-mark { width: 18px; font-weight: 700; text-align: center; }
+.sg-name { flex: 1; }
+.sg-g { color: var(--muted); font-size: .9em; white-space: nowrap; }
+.sg-ing.have .sg-mark { color: var(--accent); }
+.sg-ing.part .sg-mark { color: #d99a00; }
+.sg-ing.miss .sg-mark { color: #d0453a; }
+.sg-ing.miss .sg-name { color: var(--muted); }
