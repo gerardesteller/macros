@@ -174,12 +174,38 @@ export function productForm(p, onSaved, { note = '', onBack } = {}) {
       <label class="switch"><input type="checkbox" id="pf-liq" ${v.liquid ? 'checked' : ''}> Es una bebida o líquido (valores por 100 ml)</label>
       <label class="field"><span>Contenido del paquete (g o ml en total, opcional)</span><input class="input" id="pf-pack" inputmode="decimal" value="${esc(v.packageQty || '')}" placeholder="p. ej. 650"></label>
       ${v.packageQty ? `<p class="muted small help">Dato de Open Food Facts${v.packageText ? ` («${esc(v.packageText)}»)` : ''}${v.packageCount ? ` · ${v.packageCount} unidades` : ''}. Compruébalo con tu envase: a veces el mismo código se vende en otros tamaños.</p>` : ''}
-      <label class="field"><span>Peso de 1 unidad o ración (opcional)</span><input class="input" id="pf-serv" inputmode="decimal" value="${esc(v.servingGrams || '')}" placeholder="p. ej. 125 (1 yogur), 330 (1 lata), 30 (1 loncha)"></label>
+      <p class="field-t">Tamaño de 1 unidad o ración (opcional)</p>
+      <div class="seg" id="pf-smode"><button class="seg-btn on" data-smode="peso">Por peso</button><button class="seg-btn" data-smode="div">Dividir el paquete</button></div>
+      <label class="field" id="pf-serv-w"><span>Peso de 1 unidad o ración</span><input class="input" id="pf-serv" inputmode="decimal" value="${esc(v.servingGrams || '')}" placeholder="p. ej. 125 (1 yogur), 330 (1 lata), 30 (1 loncha)"></label>
+      <div id="pf-serv-d" hidden>
+        <label class="field"><span>¿En cuántas raciones lo vas a dividir?</span><input class="input" id="pf-ndiv" inputmode="numeric" placeholder="p. ej. 8"></label>
+        <p class="muted small help" id="pf-divres">Indica arriba el contenido del paquete y en cuántas raciones lo divides.</p>
+      </div>
       <p class="muted small help">No es el paquete entero ni lo que vas a comer ahora: sirve para poder apuntar luego "1 unidad" o "2 raciones" sin pesar. Lo que comes lo indicas en el paso siguiente, y lo que trae el paquete, en Despensa.</p>
       <label class="field"><span>Peso de 1 cucharada en g (opcional, si no se estima)</span><input class="input" id="pf-tbsp" inputmode="decimal" value="${esc(v.tbspGrams || '')}" placeholder="p. ej. 10 para aceite"></label>
       ${v.barcode ? `<p class="muted small">Código: ${esc(v.barcode)}</p>` : ''}
       <button class="btn primary full" id="pf-save">Guardar</button>`;
     const num = (id) => Number(String($(id, body).value).replace(',', '.')) || 0;
+    // Ración: por peso, o dividiendo el contenido del paquete entre N (solo fija el peso de la ración).
+    let smode = 'peso';
+    const divCalc = () => {
+      const pack = num('#pf-pack'), n = Math.round(num('#pf-ndiv'));
+      const u = $('#pf-liq', body).checked ? 'ml' : 'g';
+      const out = $('#pf-divres', body);
+      if (pack > 0 && n > 0) { const g = Math.round((pack / n) * 10) / 10; $('#pf-serv', body).value = String(g); out.textContent = `1 ración = ${fmt(g, 1)} ${u} (${fmt(pack)} ${u} ÷ ${n}). Solo sirve para apuntar luego «1 ración»: no cambia lo que tienes en la Despensa.`; }
+      else out.textContent = pack > 0 ? 'Indica en cuántas raciones lo divides.' : 'Primero indica arriba el contenido del paquete.';
+    };
+    $('#pf-smode', body).onclick = (e) => {
+      const b = e.target.closest('[data-smode]');
+      if (!b) return;
+      smode = b.dataset.smode;
+      body.querySelectorAll('[data-smode]').forEach((x) => x.classList.toggle('on', x === b));
+      $('#pf-serv-w', body).hidden = smode !== 'peso';
+      $('#pf-serv-d', body).hidden = smode !== 'div';
+      if (smode === 'div') { const pack = num('#pf-pack'), sv = num('#pf-serv'); if (pack && sv && !num('#pf-ndiv')) $('#pf-ndiv', body).value = String(Math.round(pack / sv)); divCalc(); }
+    };
+    $('#pf-ndiv', body).oninput = divCalc;
+    $('#pf-pack', body).addEventListener('input', () => smode === 'div' && divCalc());
     $('#pf-photo', body).onchange = async (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;

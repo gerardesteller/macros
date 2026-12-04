@@ -460,3 +460,4 @@ h2 { font-size: 17px; font-weight: 700; }
 .mv[disabled] { opacity: .25; }
 .tabs.four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; overflow: visible; }
 .tabs.four .tab { padding: 8px 2px; font-size: 13px; text-align: center; }
+.field-t { font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
